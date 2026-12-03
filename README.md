@@ -4,7 +4,7 @@
 
 ## English
 
-One-key magazine management for S.T.A.L.K.E.R. GAMMA. Works with GAMMA Mags
+One-key magazine management for S.T.A.L.K.E.R. GAMMA. For GAMMA Mags
 Reloaded and, optionally, Animated Magazine Loading (AML).
 
 - **Autoload** (default **B**): tops up incomplete Loadout magazines with the ammo
@@ -39,7 +39,7 @@ Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Polski
 
-Zarządzanie magazynkami jednym klawiszem w S.T.A.L.K.E.R. GAMMA. Działa z GAMMA
+Zarządzanie magazynkami jednym klawiszem w S.T.A.L.K.E.R. GAMMA dla GAMMA
 Mags Reloaded i, opcjonalnie, z Animated Magazine Loading (AML).
 
 - **Autoload** (domyślnie **B**): doładowuje niepełne magazynki Loadoutu
