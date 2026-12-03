@@ -1,0 +1,12 @@
+# game logs
+*.log
+
+# build archives belong in GitHub Releases, not in the repo
+*.zip
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
