@@ -10,10 +10,10 @@
 		<text>Mags Autoload</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_key">
-		<text>Klawisz auto&#322;adowania (w ekwipunku)</text>
+		<text>Klawisz auto&#322;adowania</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_key_desc">
-		<text>Naci&#347;nij ten klawisz w otwartym ekwipunku, aby uzupe&#322;ni&#263; niepe&#322;ne magazynki Loadoutu Mags Reloaded. Oznaczone magazynki korzystaj&#261; z klasyfikatora FMJ/AP/HP/buck/slug; mo&#380;na te&#380; &#322;adowa&#263; puste oznaczone magazynki.</text>
+		<text>Naci&#347;nij ten klawisz, aby uzupe&#322;ni&#263; niepe&#322;ne magazynki Loadoutu Mags Reloaded. Dzia&#322;a w ekwipunku; po w&#322;&#261;czeniu opcji &#8222;U&#380;ywaj bez otwierania ekwipunku&#8221; tak&#380;e poza nim. Oznaczone magazynki korzystaj&#261; z klasyfikatora FMJ/AP/HP/buck/slug; mo&#380;na te&#380; &#322;adowa&#263; puste oznaczone magazynki.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_speed">
 		<text>Mno&#380;nik pr&#281;dko&#347;ci auto&#322;adowania</text>
@@ -55,7 +55,40 @@
 		<text>Kontynuuj kolejk&#281; po zamkni&#281;ciu ekwipunku (AML)</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_continue_field_desc">
-		<text>Gdy aktywny jest zgodny sterownik Animated Magazine Loading, a Field Loading Mags Reloaded jest w&#322;&#261;czone, autoload, roz&#322;adowanie i balansowanie trwaj&#261; po zamkni&#281;ciu ekwipunku. Kolejk&#281; przerywa tylko polecenie gracza: wyci&#261;gni&#281;cie broni, skok lub u&#380;ycie przedmiotu (medykament, jedzenie, picie...). Sprint zale&#380;y od ustawienia poni&#380;ej. Domy&#347;lnie w&#322;&#261;czone; dzia&#322;a tylko po wykryciu AML.</text>
+		<text>Gdy aktywny jest zgodny sterownik Animated Magazine Loading, a Field Loading Mags Reloaded jest w&#322;&#261;czone, autoload, roz&#322;adowanie i balansowanie trwaj&#261; po zamkni&#281;ciu ekwipunku. Kolejk&#281; przerywa tylko polecenie gracza: strza&#322;, wyci&#261;gni&#281;cie broni, skok lub u&#380;ycie przedmiotu (medykament, jedzenie, picie...). Sprint zale&#380;y od ustawienia poni&#380;ej. Domy&#347;lnie w&#322;&#261;czone; dzia&#322;a tylko po wykryciu AML.</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_enabled">
+		<text>U&#380;ywaj bez otwierania ekwipunku (AML)</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_enabled_desc">
+		<text>Uruchamiaj Autoload, Balansowanie i Roz&#322;adowanie prosto z gry, przy zamkni&#281;tym ekwipunku, tymi samymi klawiszami co w ekwipunku. Wymaga AML i opcji &#8222;Kontynuuj kolejk&#281; po zamkni&#281;ciu ekwipunku (AML)&#8221;. Domy&#347;lnie wy&#322;&#261;czone.</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_modifier">
+		<text>Kombinacja klawiszy poza ekwipunkiem</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_modifier_desc">
+		<text>Jak uruchomi&#263; operacj&#281; przy zamkni&#281;tym ekwipunku (ma znaczenie tylko, gdy powy&#380;sza opcja jest w&#322;&#261;czona). &#8222;Sam klawisz&#8221;: wystarczy nacisn&#261;&#263; klawisz Autoload / Balansowania / Roz&#322;adowania. Ten klawisz zrobi TE&#379; swoj&#261; zwyk&#322;&#261; rzecz w grze (np. C = kucanie), wi&#281;c wybierz klawisze, kt&#243;rych nic innego nie u&#380;ywa. &#8222;Alt / Ctrl / Shift / W&#322;asny klawisz + klawisz&#8221;: przytrzymaj ten klawisz i naci&#347;nij klawisz Autoload / Balansowania / Roz&#322;adowania; wtedy naci&#347;ni&#281;cie nie trafia do gry, wi&#281;c nic innego si&#281; nie dzieje. Domy&#347;lnie: Alt + klawisz.</text>
+	</string>
+	<string id="ui_mcm_lst_field_mod_none">
+		<text>Sam klawisz (bez kombinacji)</text>
+	</string>
+	<string id="ui_mcm_lst_field_mod_alt">
+		<text>Alt + klawisz</text>
+	</string>
+	<string id="ui_mcm_lst_field_mod_ctrl">
+		<text>Ctrl + klawisz</text>
+	</string>
+	<string id="ui_mcm_lst_field_mod_shift">
+		<text>Shift + klawisz</text>
+	</string>
+	<string id="ui_mcm_lst_field_mod_custom">
+		<text>W&#322;asny klawisz + klawisz</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_modifier_key">
+		<text>W&#322;asny klawisz kombinacji</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_modifier_key_desc">
+		<text>Klawisz do przytrzymania, gdy &#8222;Kombinacja klawiszy poza ekwipunkiem&#8221; jest ustawiona na &#8222;W&#322;asny klawisz + klawisz&#8221;. Ignorowany przy pozosta&#322;ych ustawieniach. Wybierz klawisz, kt&#243;rego nie potrzebujesz podczas gry.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_step_gap">
 		<text>Przerwa mi&#281;dzy magazynkami przy balansowaniu (ms)</text>

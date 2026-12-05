@@ -1,5 +1,41 @@
 # Changelog
 
+## v0.26.1-test
+
+- Field mode: the key combination is now fully configurable in MCM
+  (*Key combination outside the inventory*): **Key alone**, **Alt / Ctrl / Shift + key**,
+  or **Custom key + key** with your own key (*Custom combination key*).
+- With *Key alone* the key press is **not** blocked, so it still does its normal job in the
+  game (for example C = crouch); with a combination the press is consumed. The descriptions
+  explain this, so pick keys nothing else uses when running without a combination.
+- Clearer names and descriptions for all field-mode options (EN/PL). The Autoload key is no
+  longer labelled "(in inventory)", since it also works outside it with field mode on.
+
+## v0.26.0-test
+
+- New optional mode: start autoload, balancing and unloading **without opening the
+  inventory** (MCM: *Run without opening the inventory*, off by default). Needs AML and
+  *Continue queue after closing inventory*.
+- Outside the inventory the usual keys need a modifier held (MCM: *Modifier key*,
+  default Alt; Ctrl, Shift or None are available) because keys such as C (crouch) mean
+  something else in the game. The key press is consumed so it does not also crouch.
+- It does not start while sprinting (unless sprint is set to "continue"), while another
+  magazine action is running ("hands are busy"), when you are dead, or when another
+  window (PDA, dialog, menu) has the input. Pressing the key again cancels the queue.
+- A queue started this way has no inventory-close delay or grace window.
+- MCM descriptions now mention that the fire button interrupts too.
+
+## v0.25.2-test
+
+- The fire button now also interrupts loading, unloading and balancing (field mode,
+  inventory closed). The last weapon is then drawn automatically: if the game has not
+  drawn it within ~250 ms, the mod activates the slot that was in hand before the queue
+  hid it. Choosing a weapon yourself (keys 1-6, next/prev) cancels this.
+- Weapon-slot keys (`kWPN_1`..`kWPN_6`, next/prev) were already interrupt keys; they are
+  covered by tests now.
+- With `debug` on, every key press during a queue is logged (`klawisz podczas kolejki:
+  key=... bind=...`), so the binding names can be verified in-game.
+
 ## v0.25.1-test
 
 - New MCM option *Pause between magazines while balancing* (`step_gap`, default 0 ms,

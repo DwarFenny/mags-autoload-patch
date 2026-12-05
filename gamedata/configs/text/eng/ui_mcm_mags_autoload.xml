@@ -10,10 +10,10 @@
 		<text>Mags Autoload</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_key">
-		<text>Autoload key (in inventory)</text>
+		<text>Autoload key</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_key_desc">
-		<text>Press this key with the inventory open to top up incomplete Mags Reloaded Loadout magazines. Marked magazines use Mags Reloaded's FMJ/AP/HP/buck/slug classifier; empty marked magazines can be filled too.</text>
+		<text>Press this key to top up incomplete Mags Reloaded Loadout magazines. Works in the inventory; with 'Use without opening the inventory' turned on it also works outside it. Marked magazines use Mags Reloaded's FMJ/AP/HP/buck/slug classifier; empty marked magazines can be filled too.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_speed">
 		<text>Autoload speed multiplier</text>
@@ -55,7 +55,40 @@
 		<text>Continue the queue after closing inventory (AML)</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_continue_field_desc">
-		<text>When a compatible Animated Magazine Loading driver is active and Mags Reloaded Field Loading is enabled, let autoload, unload and balancing continue after closing inventory. The queue stops only on a player command: drawing a weapon, jumping, or using an item (medkit, food, drink...). Sprinting follows the setting below. Enabled by default; it only takes effect when AML is detected.</text>
+		<text>When a compatible Animated Magazine Loading driver is active and Mags Reloaded Field Loading is enabled, let autoload, unload and balancing continue after closing inventory. The queue stops only on a player command: pressing fire, drawing a weapon, jumping, or using an item (medkit, food, drink...). Sprinting follows the setting below. Enabled by default; it only takes effect when AML is detected.</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_enabled">
+		<text>Use without opening the inventory (AML)</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_enabled_desc">
+		<text>Start Autoload, Balancing and Unloading straight from the game with the inventory closed, using the same keys you use in the inventory. Needs AML and 'Continue the queue after closing inventory (AML)'. Off by default.</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_modifier">
+		<text>Key combination outside the inventory</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_modifier_desc">
+		<text>How to start an operation when the inventory is closed (only matters if the option above is on). 'Key alone': just press the Autoload / Balancing / Unload key. That key will ALSO do its normal job in the game (for example C = crouch), so choose keys that nothing else uses. 'Alt / Ctrl / Shift / Custom key + key': hold that key and press the Autoload / Balancing / Unload key; the press is then not passed to the game, so nothing else happens. Default: Alt + key.</text>
+	</string>
+	<string id="ui_mcm_lst_field_mod_none">
+		<text>Key alone (no combination)</text>
+	</string>
+	<string id="ui_mcm_lst_field_mod_alt">
+		<text>Alt + key</text>
+	</string>
+	<string id="ui_mcm_lst_field_mod_ctrl">
+		<text>Ctrl + key</text>
+	</string>
+	<string id="ui_mcm_lst_field_mod_shift">
+		<text>Shift + key</text>
+	</string>
+	<string id="ui_mcm_lst_field_mod_custom">
+		<text>Custom key + key</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_modifier_key">
+		<text>Custom combination key</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_field_modifier_key_desc">
+		<text>The key to hold when 'Key combination outside the inventory' is set to 'Custom key + key'. Ignored for the other settings. Pick a key you do not need while playing.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_step_gap">
 		<text>Pause between magazines while balancing (ms)</text>

@@ -1,5 +1,10 @@
 # Mags Autoload Patch
 
+<p align="center">
+  <img src="assets/mags-autoload-mascot.png" alt="A tactical rooster holding magazines" width="420">
+</p>
+<p align="center"><em>Even the turkey knows: keep your magazines topped up.</em></p>
+
 **English** · [Polski](#polski)
 
 ## English
@@ -13,8 +18,12 @@ Reloaded and, optionally, Animated Magazine Loading (AML).
   magazines. Uses loose ammo first and unloads only the surplus.
 - **Unload** (off by default, default **C**): unloads magazines outside the Loadout.
 - **AML:** the queue keeps running after you close the inventory. Only you stop
-  it: draw a weapon, jump or use an item. Taking damage does not. Sprint
-  behavior is configurable.
+  it: press fire, draw a weapon, jump or use an item. Taking damage does not.
+  Pressing fire also draws your last weapon. Sprint behavior is configurable.
+- **Without opening the inventory** (optional, needs AML, off by default): enable
+  *Use without opening the inventory* in MCM, then hold **Alt** (or Ctrl, Shift,
+  or any key you bind) with the Autoload / Balance / Unload key, or choose
+  *Key alone* to use the key with no combination.
 
 ### Install
 
@@ -49,8 +58,13 @@ Mags Reloaded i, opcjonalnie, z Animated Magazine Loading (AML).
 - **Rozładowywanie** (domyślnie wyłączone, klawisz **C**): rozładowuje
   magazynki spoza Loadoutu.
 - **AML:** kolejka działa dalej po zamknięciu ekwipunku. Przerywasz ją tylko Ty:
-  wyciągnięcie broni, skok lub użycie przedmiotu. Obrażenia jej nie przerywają.
-  Zachowanie podczas sprintu ustawisz w MCM.
+  strzał, wyciągnięcie broni, skok lub użycie przedmiotu. Obrażenia jej nie
+  przerywają. Strzał wyciąga też ostatnią broń. Zachowanie podczas sprintu
+  ustawisz w MCM.
+- **Bez otwierania ekwipunku** (opcjonalnie, wymaga AML, domyślnie wyłączone):
+  włącz w MCM *Używaj bez otwierania ekwipunku*, potem przytrzymaj **Alt** (albo
+  Ctrl, Shift lub własny klawisz) razem z klawiszem Autoload / Balansowanie /
+  Rozładowanie, albo wybierz *Sam klawisz*, żeby użyć klawisza bez kombinacji.
 
 ### Instalacja
 

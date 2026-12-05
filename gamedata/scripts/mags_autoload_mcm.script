@@ -1,5 +1,5 @@
 --[[
-    mags_autoload.script  (v0.25.1-test)
+    mags_autoload.script  (v0.26.1-test)
     Addon do GAMMA Mags Reloaded.
 
     Skanuje ekwipunek jednorazowo i po kolei uzupelnia magazynki Loadoutu.
@@ -10,7 +10,7 @@
 ]]
 
 -- znacznik: pojawi sie w logu przy ladowaniu skryptu (zawsze, niezaleznie od debug)
-printf("[mags_autoload] script file loaded (v0.25.1-test, mags_autoload_mcm)")
+printf("[mags_autoload] script file loaded (v0.26.1-test, mags_autoload_mcm)")
 
 -- Konfiguracja przez MCM: Opcje -> MCM -> Mags Autoload
 -- Jesli MCM nie jest zaladowany, uzywane sa wartosci domyslne ponizej.
@@ -27,6 +27,9 @@ local DEFAULT_MARKED_MODE = 0
 local DEFAULT_LANGUAGE = 0
 local DEFAULT_SHOW_REPORT = true
 local DEFAULT_SPRINT_MODE = 0
+local DEFAULT_FIELD_ENABLED = false  -- start operacji bez otwierania ekwipunku (wymaga AML)
+local DEFAULT_FIELD_MODIFIER = 1     -- 0 sam klawisz, 1 Alt, 2 Ctrl, 3 Shift, 4 wlasny klawisz
+local DEFAULT_FIELD_MODIFIER_KEY = DIK_keys.DIK_LMENU
 local DEFAULT_STEP_GAP = 0           -- ms przerwy miedzy sesjami magazynkow przy balansowaniu (autoload: zawsze 0)
 local DEFAULT_CLOSE_GRACE = 2000      -- ms po zamknieciu EQ, gdy "zajete rece" nie oznacza przerwania przez gracza
 local START_HOLD_AFTER_CLOSE = 700    -- ms: tyle czekamy z NOWA animacja po zamknieciu EQ (animacja plecaka)
@@ -79,6 +82,15 @@ function on_mcm_load()
 			{id = "balance_key", type = "key_bind", val = 2, def = DEFAULT_BALANCE_KEY},
 			{id = "balance_mix", type = "check", val = 1, def = DEFAULT_BALANCE_MIX},
 			{id = "continue_field", type = "check", val = 1, def = true},
+			{id = "field_enabled", type = "check", val = 1, def = DEFAULT_FIELD_ENABLED},
+			{id = "field_modifier", type = "list", val = 2, def = DEFAULT_FIELD_MODIFIER, content = {
+				{0, "field_mod_none"},
+				{1, "field_mod_alt"},
+				{2, "field_mod_ctrl"},
+				{3, "field_mod_shift"},
+				{4, "field_mod_custom"},
+			}},
+			{id = "field_modifier_key", type = "key_bind", val = 2, def = DEFAULT_FIELD_MODIFIER_KEY},
 			{id = "step_gap", type = "track", val = 2, min = 0, max = 1000, step = 50, def = DEFAULT_STEP_GAP},
 			{id = "close_grace", type = "track", val = 2, min = 0, max = 5000, step = 100, def = DEFAULT_CLOSE_GRACE},
 			{id = "sprint_mode", type = "list", val = 2, def = DEFAULT_SPRINT_MODE, content = {
@@ -2040,11 +2052,81 @@ local function trigger_operation(key)
 	return nil
 end
 
+-- ===== Start bez otwierania ekwipunku (tryb terenowy, tylko AML) =====
+local FIELD_MODIFIER_LEFT = { DIK_keys.DIK_LMENU, DIK_keys.DIK_LCONTROL, DIK_keys.DIK_LSHIFT }
+local FIELD_MODIFIER_RIGHT = { DIK_keys.DIK_RMENU, DIK_keys.DIK_RCONTROL, DIK_keys.DIK_RSHIFT }
+
+-- W terenie klawisze B/N/C maja wlasne znaczenie w grze (np. C = kucanie), dlatego
+-- domyslnie wymagamy przytrzymanego modyfikatora (Alt).
+local function field_modifier_mode()
+	return tonumber(get_cfg("field_modifier", DEFAULT_FIELD_MODIFIER)) or DEFAULT_FIELD_MODIFIER
+end
+
+local function field_modifier_down()
+	local mode = field_modifier_mode()
+	if mode == 0 then return true end          -- sam klawisz, bez kombinacji
+	if mode == 4 then                          -- wlasny klawisz wybrany w MCM
+		local custom = tonumber(get_cfg("field_modifier_key", DEFAULT_FIELD_MODIFIER_KEY)) or 0
+		return custom > 0 and (key_state(custom) or 0) ~= 0
+	end
+	local left, right = FIELD_MODIFIER_LEFT[mode], FIELD_MODIFIER_RIGHT[mode]
+	if left and (key_state(left) or 0) ~= 0 then return true end
+	if right and (key_state(right) or 0) ~= 0 then return true end
+	return false
+end
+
+local function try_field_trigger(operation)
+	if not cfg_enabled("field_enabled", DEFAULT_FIELD_ENABLED) then return nil end
+	if not field_modifier_down() then return nil end
+	-- "sam klawisz": klawisz nadal robi swoje w grze, nie blokujemy go
+	local handled = field_modifier_mode() == 0 and "field_plain" or "field"
+	local actor = db.actor
+	if not actor or not actor:alive() then return nil end
+	-- inne okno (PDA, dialog, menu) przejmuje wejscie: nie startujemy
+	if level and level.main_input_receiver and level.main_input_receiver() then return nil end
+
+	local now = time_global()
+	if last_trigger and now - last_trigger < 150 then return handled end  -- duplikat z drugiego callbacku
+	last_trigger = now
+
+	if not (get_aml_driver() and cfg_enabled("continue_field", true)) then
+		notify(localized("Mags Autoload: field mode needs AML and 'Continue after closing inventory'",
+			"Mags Autoload: tryb w terenie wymaga AML i opcji kontynuacji po zamknieciu ekwipunku"))
+		return handled
+	end
+	if not autoload_queue then
+		if IsMoveState("mcSprint") and tonumber(get_cfg("sprint_mode", DEFAULT_SPRINT_MODE)) ~= 1 then
+			return handled
+		end
+		if magazines.action_in_progress and magazines.action_in_progress() then
+			notify(localized("Mags Autoload: hands are busy", "Mags Autoload: rece zajete"))
+			return handled
+		end
+	end
+
+	dbg("start w terenie: %s", tostring(operation))
+	if operation == "balance" then
+		start_balance()
+	elseif operation == "unload_all" then
+		start_unload_all()
+	else
+		autoload_all()
+	end
+	if autoload_queue then
+		autoload_queue.field_start = true   -- bez okna tolerancji i opoznienia po zamknieciu EQ
+		autoload_queue.closed_at = nil
+	end
+	return handled
+end
+
 local function try_trigger(source, key)
 	local operation = trigger_operation(key)
 	local mode = actor_menu and actor_menu.get_last_mode and actor_menu.get_last_mode()
 	dbg("klawisz %s (akcja: %s, zrodlo: %s), tryb menu = %s", tostring(key), tostring(operation), source, tostring(mode))
-	if not operation or not inventory_open() then return end
+	if not operation then return nil end
+	if not inventory_open() then
+		return try_field_trigger(operation)
+	end
 	if handled_keys[key] then return end
 	handled_keys[key] = true
 	local now = time_global()
@@ -2073,22 +2155,89 @@ local INTERRUPT_BINDING_NAMES = {
 	"kQUICK_USE_1", "kQUICK_USE_2", "kQUICK_USE_3", "kQUICK_USE_4",
 }
 
-local function is_interrupt_bind(bind)
+-- Przycisk strzalu tez przerywa; wtedy dodatkowo wyciagamy ostatnia bron
+local FIRE_BINDING_NAMES = { "kWPN_FIRE" }
+-- Klawisze wyboru broni: gdy gracz sam wybiera bron, nie dociagamy "ostatniej"
+local WEAPON_SELECT_NAMES = {
+	"kWPN_1", "kWPN_2", "kWPN_3", "kWPN_4", "kWPN_5", "kWPN_6", "kWPN_NEXT", "kWPN_PREV",
+}
+
+local function is_bind_in(names, bind)
 	if bind == nil then return false end
 	local bindings = key_bindings or {}
-	for i = 1, #INTERRUPT_BINDING_NAMES do
-		local value = bindings[INTERRUPT_BINDING_NAMES[i]]
+	for i = 1, #names do
+		local value = bindings[names[i]]
 		if value ~= nil and bind == value then return true end
 	end
 	return false
 end
 
+-- Ostatnia bron/przedmiot w rekach (zapamietywane, gdy cos jest wyciagniete)
+local last_active_slot = nil
+local pending_weapon_restore = nil
+local WEAPON_RESTORE_DELAY = 250   -- ms: dajemy grze szanse wyciagnac bron samej
+
+local function track_weapon_state()
+	local actor = db.actor
+	if not actor then return end
+	if actor:active_item() then
+		local slot = actor:active_slot()
+		if slot ~= nil then last_active_slot = slot end
+	end
+end
+
+local function process_weapon_restore()
+	local pending = pending_weapon_restore
+	if not pending or time_global() < pending.at then return end
+	local actor = db.actor
+	if not actor or inventory_open() or autoload_queue then
+		pending_weapon_restore = nil
+		return
+	end
+	if actor:active_item() then          -- gra juz wyciagnela bron
+		pending_weapon_restore = nil
+		return
+	end
+	-- akcja magazynka jeszcze trwa: poczekaj chwile (max ~1.5 s)
+	if magazines.action_in_progress and magazines.action_in_progress() and pending.tries < 10 then
+		pending.tries = pending.tries + 1
+		pending.at = time_global() + 150
+		return
+	end
+	pending_weapon_restore = nil
+	local slot = pending.slot
+	if not slot then return end
+	local ok, has_item = pcall(function() return actor:item_in_slot(slot) end)
+	if ok and has_item then
+		pcall(function() actor:activate_slot(slot) end)
+		dbg("wyciagam ostatnia bron ze slotu %s", tostring(slot))
+	end
+end
+
 function on_before_key_press(key, bind, dis, flags)
 	local queue = autoload_queue
-	if queue_can_continue_in_field(queue) and not inventory_open() and is_interrupt_bind(bind) then
-		finish_autoload(true, "player_action", true)
+	if queue and get_cfg("debug", DEFAULT_DEBUG) then
+		dbg("klawisz podczas kolejki: key=%s bind=%s tryb=%s", tostring(key), tostring(bind),
+			inventory_open() and "inv" or "field")
 	end
-	if trigger_operation(key) then try_trigger("on_before_key_press", key) end
+	if pending_weapon_restore and is_bind_in(WEAPON_SELECT_NAMES, bind) then
+		pending_weapon_restore = nil   -- gracz sam wybral bron (takze tuz po strzale)
+	end
+	if queue_can_continue_in_field(queue) and not inventory_open() then
+		if is_bind_in(FIRE_BINDING_NAMES, bind) then
+			local slot = queue.restore_slot or last_active_slot
+			finish_autoload(true, "player_action", true)
+			pending_weapon_restore = { slot = slot, at = time_global() + WEAPON_RESTORE_DELAY, tries = 0 }
+		elseif is_bind_in(INTERRUPT_BINDING_NAMES, bind) then
+			pending_weapon_restore = nil   -- gracz sam wybral, co wyciagnac
+			finish_autoload(true, "player_action", true)
+		end
+	end
+	if trigger_operation(key) then
+		local consumed = try_trigger("on_before_key_press", key)
+		-- klawisz uzyty do startu w terenie nie powinien robic nic w grze (np. kucac)
+		if consumed == "field" and type(dis) == "table" then dis.ret = true end
+	end
 end
 
 -- zuzycie przedmiotu (medykament, jedzenie, picie...) przerywa kolejke
@@ -2165,11 +2314,17 @@ local function trace_state(queue)
 end
 
 function on_update()
+	track_weapon_state()
+	process_weapon_restore()
 	local queue = autoload_queue
+	if queue and queue.restore_slot == nil then
+		queue.restore_slot = last_active_slot or false
+	end
 	if queue then
 		if inventory_open() then
 			queue.closed_at = nil
-		elseif not queue.closed_at then
+			queue.field_start = nil
+		elseif not queue.closed_at and not queue.field_start then
 			queue.closed_at = time_global()
 		end
 		if get_cfg("debug", DEFAULT_DEBUG) then trace_state(queue) end
@@ -2216,6 +2371,8 @@ function on_game_start()
 	printf("[mags_autoload] on_game_start, callbacks registered")
 	autoload_queue = nil
 	pending_autoload_start = nil
+	last_active_slot = nil
+	pending_weapon_restore = nil
 	handled_keys = {}
 	poll_states = {}
 	install_spinner_cancel_hook()
