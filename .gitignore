@@ -3,6 +3,12 @@
 
 # build archives belong in GitHub Releases, not in the repo
 *.zip
+*.7z
+
+# test artifacts
+__pycache__/
+*.py[cod]
+.venv/
 
 # OS / editor
 Thumbs.db

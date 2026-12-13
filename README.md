@@ -29,6 +29,8 @@ Reloaded and, optionally, Animated Magazine Loading (AML).
 **AML Compatibility** and set **Load behavior** to **Individual**; in MO2 place
 **[Working for Animated Magazine Load]** below **GAMMA.Mags.Reloaded-1.05**.
 
+The `v0.3.0-rc.1` MO2 archive is an optional pre-release for testing, not a stable update.
+
 ### Settings and troubleshooting
 
 Options → MCM → Mags Autoload: Autoload, Balancing, Unloading, AML / Field mode, and Reports & diagnostics tabs.
@@ -40,6 +42,13 @@ Options → MCM → Mags Autoload: Autoload, Balancing, Unloading, AML / Field m
   in an [issue](https://github.com/DwarFenny/mags-autoload-patch/issues).
 
 Changes: [CHANGELOG.md](CHANGELOG.md).
+
+### Development tests
+
+```powershell
+python -m pip install -r requirements-test.txt
+python -m unittest discover -s tests -v
+```
 
 ## Polski
 
@@ -70,6 +79,8 @@ Mags Reloaded i, opcjonalnie, z Animated Magazine Loading (AML).
 **AML Compatibility** i ustaw **Load behavior** na **Individual**; w MO2 umieść
 **[Working for Animated Magazine Load]** poniżej **GAMMA.Mags.Reloaded-1.05**.
 
+Archiwum MO2 `v0.3.0-rc.1` jest opcjonalną wersją testową, nie stabilną aktualizacją.
+
 ### Ustawienia i rozwiązywanie problemów
 
 Options → MCM → Mags Autoload: zakładki Autoładowanie, Równoważenie, Rozładowywanie, AML / tryb poza ekwipunkiem oraz Raporty i diagnostyka.
@@ -83,3 +94,10 @@ Options → MCM → Mags Autoload: zakładki Autoładowanie, Równoważenie, Roz
   `xray_*.log` w [issue](https://github.com/DwarFenny/mags-autoload-patch/issues).
 
 Zmiany: [CHANGELOG.md](CHANGELOG.md).
+
+### Testy dla programistów
+
+```powershell
+python -m pip install -r requirements-test.txt
+python -m unittest discover -s tests -v
+```

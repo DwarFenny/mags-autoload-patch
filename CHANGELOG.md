@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0-rc.1 (optional pre-release)
+
+- Refactored balancing and queue logic without intended gameplay changes.
+- Added LuaJIT characterization tests for balancing, autoload, AML, cancellation, and input handling.
+- This pre-release is intended for optional testing and is not a stable release.
+
 ## v0.27
 
 - Improved the MCM layout with dedicated tabs and restored localized option names and descriptions.

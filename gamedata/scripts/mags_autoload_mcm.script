@@ -1,5 +1,5 @@
 --[[
-    mags_autoload.script  (v0.27)
+    mags_autoload.script  (v0.3.0-rc.1)
     Addon do GAMMA Mags Reloaded.
 
     Skanuje ekwipunek jednorazowo i po kolei uzupelnia magazynki Loadoutu.
@@ -10,7 +10,7 @@
 ]]
 
 -- znacznik: pojawi sie w logu przy ladowaniu skryptu (zawsze, niezaleznie od debug)
-printf("[mags_autoload] script file loaded (v0.27, mags_autoload_mcm)")
+printf("[mags_autoload] script file loaded (v0.3.0-rc.1, mags_autoload_mcm)")
 
 -- Konfiguracja przez MCM: Opcje -> MCM -> Mags Autoload
 -- Jesli MCM nie jest zaladowany, uzywane sa wartosci domyslne ponizej.
@@ -264,21 +264,6 @@ local function sorted_compatible_sections(mag)
 	return sections
 end
 
-local function section_count(rounds, section)
-	local count = 0
-	for i = 1, #(rounds or {}) do
-		if rounds[i] == section then count = count + 1 end
-	end
-	return count
-end
-
-local function section_allowed(sections, section)
-	for i = 1, #sections do
-		if sections[i] == section then return true end
-	end
-	return false
-end
-
 local function section_matches_mark(section, mark)
 	return not mark or (
 		priler_ammo_classifier
@@ -324,246 +309,373 @@ local function scan_balance_inventory()
 		end
 	end)
 
-	local stock = {}
+	local stock, ammo_counts = {}, {}
 	for section, list in pairs(boxes) do
+		local box_count = 0
 		for i = 1, #list do
-			stock[section] = (stock[section] or 0) + (list[i]:ammo_get_count() or 0)
+			box_count = box_count + (list[i]:ammo_get_count() or 0)
 		end
+		ammo_counts[section] = box_count
+		stock[section] = box_count
 	end
 	for section, count in pairs(loaded_totals) do
 		stock[section] = (stock[section] or 0) + count
 	end
-	return candidates, boxes, stock
+	return candidates, boxes, stock, ammo_counts
 end
 
-local function add_balance_group(groups, by_key, key, section)
-	local group = by_key[key]
-	if not group then
-		group = {
-			key = key,
-			mags = {},
-			sections = {},
-			section_set = {},
-		}
-		by_key[key] = group
-		groups[#groups + 1] = group
-	end
-	if section and not group.section_set[section] then
-		group.section_set[section] = true
-		group.sections[#group.sections + 1] = section
-	end
-	return group
-end
+local function create_balance_planner(helpers)
+	local balance_planner = {}
 
-local function choose_marked_section(target, sections, stock, rounds)
-	local best_section, best_count = nil, -1
-	for i = 1, #sections do
-		local section = sections[i]
-		if section_matches_mark(section, target.mark) then
-			local count = rounds and section_count(rounds, section) or 0
-			if count == 0 then count = stock[section] or 0 end
-			if count > best_count then
-				best_section, best_count = section, count
-			end
+	local function section_count(rounds, section)
+		local count = 0
+		for i = 1, #(rounds or {}) do
+			if rounds[i] == section then count = count + 1 end
 		end
+		return count
 	end
-	if best_count <= 0 then return nil end
-	return best_section
-end
 
-local function build_balance_groups(candidates, stock, mix_ammo)
-	local groups, by_key = {}, {}
-
-	if not mix_ammo then
-		for i = 1, #candidates do
-			local target = candidates[i]
-			local section
-			if target.mark then
-				section = choose_marked_section(target, target.compatible, stock, target.rounds)
-			elseif #target.rounds > 0 then
-				section = pick_ammo_section(target.rounds)
-			end
-			if section and section_allowed(target.compatible, section) then
-				target.balance_section = section
-				local group = add_balance_group(groups, by_key, section, section)
-				group.mags[#group.mags + 1] = target
-			end
+	local function section_allowed(sections, section)
+		for i = 1, #sections do
+			if sections[i] == section then return true end
 		end
+		return false
+	end
 
-		for i = 1, #candidates do
-			local target = candidates[i]
-			if #target.rounds == 0 and not target.balance_section then
-				local best_section, best_score
-				for j = 1, #target.compatible do
-					local section = target.compatible[j]
-					if (stock[section] or 0) > 0 and section_matches_mark(section, target.mark) then
-						local group = by_key[section]
-						local members = group and #group.mags or 0
-						local score = (stock[section] or 0) / (members + 1)
-						if not best_score or score > best_score then
-							best_section, best_score = section, score
-						end
-					end
+	local function add_balance_group(groups, by_key, key, section)
+		local group = by_key[key]
+		if not group then
+			group = {
+				key = key,
+				mags = {},
+				sections = {},
+				section_set = {},
+			}
+			by_key[key] = group
+			groups[#groups + 1] = group
+		end
+		if section and not group.section_set[section] then
+			group.section_set[section] = true
+			group.sections[#group.sections + 1] = section
+		end
+		return group
+	end
+
+	local function choose_marked_section(target, sections, stock, rounds, matches_mark)
+		local best_section, best_count = nil, -1
+		for i = 1, #sections do
+			local section = sections[i]
+			if matches_mark(section, target.mark) then
+				local count = rounds and section_count(rounds, section) or 0
+				if count == 0 then count = stock[section] or 0 end
+				if count > best_count then
+					best_section, best_count = section, count
 				end
-				if best_section then
-					target.balance_section = best_section
-					local group = add_balance_group(groups, by_key, best_section, best_section)
+			end
+		end
+		if best_count <= 0 then return nil end
+		return best_section
+	end
+
+	balance_planner.build_groups = function(candidates, stock, mix_ammo)
+		local groups, by_key = {}, {}
+		local pick_ammo = helpers.pick_ammo_section
+		local matches_mark = helpers.section_matches_mark
+
+		if not mix_ammo then
+			for i = 1, #candidates do
+				local target = candidates[i]
+				local section
+				if target.mark then
+					section = choose_marked_section(
+						target,
+						target.compatible,
+						stock,
+						target.rounds,
+						matches_mark
+					)
+				elseif #target.rounds > 0 then
+					section = pick_ammo(target.rounds)
+				end
+				if section and section_allowed(target.compatible, section) then
+					target.balance_section = section
+					local group = add_balance_group(groups, by_key, section, section)
 					group.mags[#group.mags + 1] = target
 				end
 			end
-		end
-	else
-		for i = 1, #candidates do
-			local target = candidates[i]
-			target.balance_sections = {}
-			for j = 1, #target.compatible do
-				local section = target.compatible[j]
-				target.balance_sections[#target.balance_sections + 1] = section
-			end
-			if #target.balance_sections > 0 then
-				local signature = table.concat(target.balance_sections, "\30")
-				local group = add_balance_group(groups, by_key, signature)
-				group.mags[#group.mags + 1] = target
-				for j = 1, #target.rounds do
-					local section = target.rounds[j]
-					group.loaded_by_section = group.loaded_by_section or {}
-					group.loaded_by_section[section] = (group.loaded_by_section[section] or 0) + 1
-				end
-				if target.mark then
-					local best_section, best_count = nil, -1
+
+			for i = 1, #candidates do
+				local target = candidates[i]
+				if #target.rounds == 0 and not target.balance_section then
+					local best_section, best_score
 					for j = 1, #target.compatible do
 						local section = target.compatible[j]
-						if section_matches_mark(section, target.mark) then
-							local count = stock[section] or 0
-							if count > best_count then
-								best_section, best_count = section, count
+						if (stock[section] or 0) > 0 and matches_mark(section, target.mark) then
+							local group = by_key[section]
+							local members = group and #group.mags or 0
+							local score = (stock[section] or 0) / (members + 1)
+							if not best_score or score > best_score then
+								best_section, best_score = section, score
 							end
 						end
 					end
 					if best_section then
-						target.preferred_ammo = best_section
+						target.balance_section = best_section
+						local group = add_balance_group(groups, by_key, best_section, best_section)
+						group.mags[#group.mags + 1] = target
 					end
+				end
+			end
+		else
+			for i = 1, #candidates do
+				local target = candidates[i]
+				target.balance_sections = {}
+				for j = 1, #target.compatible do
+					local section = target.compatible[j]
+					target.balance_sections[#target.balance_sections + 1] = section
+				end
+				if #target.balance_sections > 0 then
+					local signature = table.concat(target.balance_sections, "\30")
+					local group = add_balance_group(groups, by_key, signature)
+					group.mags[#group.mags + 1] = target
+					for j = 1, #target.rounds do
+						local section = target.rounds[j]
+						group.loaded_by_section = group.loaded_by_section or {}
+						group.loaded_by_section[section] = (group.loaded_by_section[section] or 0) + 1
+					end
+					if target.mark then
+						local best_section, best_count = nil, -1
+						for j = 1, #target.compatible do
+							local section = target.compatible[j]
+							if matches_mark(section, target.mark) then
+								local count = stock[section] or 0
+								if count > best_count then
+									best_section, best_count = section, count
+								end
+							end
+						end
+						if best_section then
+							target.preferred_ammo = best_section
+						end
+					end
+				end
+			end
+
+			local sections = {}
+			for section, count in pairs(stock) do
+				if count > 0 then sections[#sections + 1] = section end
+			end
+			table.sort(sections)
+			table.sort(groups, function(a, b) return a.key < b.key end)
+			for i = 1, #sections do
+				local section = sections[i]
+				local best_group, best_loaded, best_capacity = nil, -1, -1
+				for j = 1, #groups do
+					local group = groups[j]
+					local member = group.mags[1]
+					if #group.mags > 0 and section_allowed(member.balance_sections, section) then
+						local loaded = group.loaded_by_section and group.loaded_by_section[section] or 0
+						local capacity = 0
+						for k = 1, #group.mags do
+							capacity = capacity + group.mags[k].capacity
+						end
+						if loaded > best_loaded or (loaded == best_loaded and capacity > best_capacity) then
+							best_group, best_loaded, best_capacity = group, loaded, capacity
+						end
+					end
+				end
+				if best_group then
+					best_group.section_set[section] = true
+					best_group.sections[#best_group.sections + 1] = section
 				end
 			end
 		end
 
-		local sections = {}
-		for section, count in pairs(stock) do
-			if count > 0 then sections[#sections + 1] = section end
-		end
-		table.sort(sections)
-		table.sort(groups, function(a, b) return a.key < b.key end)
-		for i = 1, #sections do
-			local section = sections[i]
-			local best_group, best_loaded, best_capacity = nil, -1, -1
-			for j = 1, #groups do
-				local group = groups[j]
-				local member = group.mags[1]
-				if #group.mags > 0 and section_allowed(member.balance_sections, section) then
-					local loaded = group.loaded_by_section and group.loaded_by_section[section] or 0
-					local capacity = 0
-					for k = 1, #group.mags do
-						capacity = capacity + group.mags[k].capacity
-					end
-					if loaded > best_loaded or (loaded == best_loaded and capacity > best_capacity) then
-						best_group, best_loaded, best_capacity = group, loaded, capacity
-					end
-				end
-			end
-			if best_group then
-				best_group.section_set[section] = true
-				best_group.sections[#best_group.sections + 1] = section
-			end
-		end
-	end
-
-	for i = 1, #groups do
-		local group = groups[i]
-		local valid_mags = {}
-		for j = 1, #group.mags do
-			local target = group.mags[j]
-			local valid = true
-			for k = 1, #target.rounds do
-				if not group.section_set[target.rounds[k]] then
-					valid = false
-					break
-				end
-			end
-			if valid then
-				valid_mags[#valid_mags + 1] = target
-			end
-		end
-		group.mags = valid_mags
-	end
-
-	local selected, selected_ids, eligible_groups = {}, {}, {}
-	for i = 1, #groups do
-		local group = groups[i]
-		table.sort(group.sections)
-		if #group.sections > 0 and #group.mags > 0 then
-			eligible_groups[#eligible_groups + 1] = group
-			table.sort(group.mags, function(a, b) return a.mag:id() < b.mag:id() end)
+		for i = 1, #groups do
+			local group = groups[i]
+			local valid_mags = {}
 			for j = 1, #group.mags do
 				local target = group.mags[j]
-				local id = target.mag:id()
-				if not selected_ids[id] then
-					selected_ids[id] = true
-					selected[#selected + 1] = target
+				local valid = true
+				for k = 1, #target.rounds do
+					if not group.section_set[target.rounds[k]] then
+						valid = false
+						break
+					end
+				end
+				if valid then
+					valid_mags[#valid_mags + 1] = target
+				end
+			end
+			group.mags = valid_mags
+		end
+
+		local selected, selected_ids, eligible_groups = {}, {}, {}
+		for i = 1, #groups do
+			local group = groups[i]
+			table.sort(group.sections)
+			if #group.sections > 0 and #group.mags > 0 then
+				eligible_groups[#eligible_groups + 1] = group
+				table.sort(group.mags, function(a, b) return a.mag:id() < b.mag:id() end)
+				for j = 1, #group.mags do
+					local target = group.mags[j]
+					local id = target.mag:id()
+					if not selected_ids[id] then
+						selected_ids[id] = true
+						selected[#selected + 1] = target
+					end
 				end
 			end
 		end
+		table.sort(groups, function(a, b) return a.key < b.key end)
+		table.sort(selected, function(a, b) return a.mag:id() < b.mag:id() end)
+		table.sort(eligible_groups, function(a, b) return a.key < b.key end)
+		return eligible_groups, selected
 	end
-	table.sort(groups, function(a, b) return a.key < b.key end)
-	table.sort(selected, function(a, b) return a.mag:id() < b.mag:id() end)
-	table.sort(eligible_groups, function(a, b) return a.key < b.key end)
-	return eligible_groups, selected
+
+	-- Rozdziela `total` naboi po magazynkach rowno (z uwzglednieniem pojemnosci).
+	-- Reszta (+1) trafia do magazynkow, ktore juz maja najwiecej naboi - dzieki temu
+	-- 29/30 zostaje 29/30 zamiast zamieniac sie miejscami (zbedne animacje).
+	balance_planner.distribute_evenly = function(total, mags)
+		local targets, active = {}, {}
+		for i = 1, #mags do
+			targets[i] = 0
+			if mags[i].capacity > 0 then active[#active + 1] = i end
+		end
+
+		local remaining = total
+		while remaining > 0 and #active > 0 do
+			local share = math.floor(remaining / #active)
+			if share == 0 then
+				table.sort(active, function(a, b)
+					local ca, cb = #mags[a].rounds, #mags[b].rounds
+					if ca ~= cb then return ca > cb end
+					return mags[a].mag:id() < mags[b].mag:id()
+				end)
+				for i = 1, remaining do
+					targets[active[i]] = targets[active[i]] + 1
+				end
+				break
+			end
+
+			local saturated = false
+			for i = #active, 1, -1 do
+				local index = active[i]
+				local space = mags[index].capacity - targets[index]
+				if space <= share then
+					targets[index] = mags[index].capacity
+					remaining = remaining - space
+					table.remove(active, i)
+					saturated = true
+				end
+			end
+			if not saturated then
+				for i = 1, #active do
+					targets[active[i]] = targets[active[i]] + share
+				end
+				remaining = remaining - share * #active
+			end
+		end
+		return targets
+	end
+
+	balance_planner.create_unload_plan = function(groups, ammo_counts)
+		local unload_plan, expected_ammo = {}, {}
+		for i = 1, #groups do
+			local group = groups[i]
+			local total = 0
+			for j = 1, #group.sections do
+				local section = group.sections[j]
+				local count = ammo_counts[section] or 0
+				expected_ammo[section] = count
+				total = total + count
+			end
+			for j = 1, #group.mags do
+				total = total + #group.mags[j].rounds
+			end
+
+			local targets = balance_planner.distribute_evenly(total, group.mags)
+			for j = 1, #group.mags do
+				local target = group.mags[j]
+				target.balance_target_count = targets[j]
+				local excess = math.max(0, #target.rounds - targets[j])
+				if excess > 0 then
+					local sections = {}
+					for k = 1, excess do
+						local section = target.rounds[#target.rounds - k + 1]
+						sections[#sections + 1] = section
+						expected_ammo[section] = (expected_ammo[section] or ammo_counts[section] or 0) + 1
+					end
+					unload_plan[#unload_plan + 1] = {
+						target = target,
+						sections = sections,
+					}
+				end
+			end
+		end
+		return unload_plan, expected_ammo
+	end
+
+	balance_planner.create_load_plan = function(groups, available, current_counts)
+		local targets = {}
+		for i = 1, #groups do
+			local group = groups[i]
+			local deficits = {}
+			for j = 1, #group.mags do
+				local target = group.mags[j]
+				local current = current_counts[target] or 0
+				if current > target.balance_target_count then
+					return nil
+				end
+				target.balance_plan = {}
+				deficits[j] = target.balance_target_count - current
+			end
+
+			for j = 1, #group.mags do
+				local target = group.mags[j]
+				local need = deficits[j]
+				while need > 0 do
+					local chosen_section, chosen_count = nil, 0
+					local preferred_count = target.preferred_ammo and (available[target.preferred_ammo] or 0) or 0
+					if preferred_count > 0 then
+						chosen_section, chosen_count = target.preferred_ammo, preferred_count
+					else
+						for k = 1, #group.sections do
+							local section = group.sections[k]
+							local count = available[section] or 0
+							if count > chosen_count then
+								chosen_section, chosen_count = section, count
+							end
+						end
+					end
+					if not chosen_section then return nil end
+					-- bierzemy tyle naboi jednego typu, ile sie da: jedna sesja animacji zamiast wielu
+					local take = math.min(need, chosen_count)
+					for _ = 1, take do
+						target.balance_plan[#target.balance_plan + 1] = chosen_section
+					end
+					available[chosen_section] = available[chosen_section] - take
+					need = need - take
+				end
+				if #target.balance_plan > 0 then
+					target.balance_plan_index = 1
+					targets[#targets + 1] = target
+				end
+			end
+		end
+		table.sort(targets, function(a, b) return a.mag:id() < b.mag:id() end)
+		return targets
+	end
+
+	return balance_planner
 end
 
--- Rozdziela `total` naboi po magazynkach rowno (z uwzglednieniem pojemnosci).
--- Reszta (+1) trafia do magazynkow, ktore juz maja najwiecej naboi - dzieki temu
--- 29/30 zostaje 29/30 zamiast zamieniac sie miejscami (zbedne animacje).
-local function distribute_evenly(total, mags)
-	local targets, active = {}, {}
-	for i = 1, #mags do
-		targets[i] = 0
-		if mags[i].capacity > 0 then active[#active + 1] = i end
-	end
 
-	local remaining = total
-	while remaining > 0 and #active > 0 do
-		local share = math.floor(remaining / #active)
-		if share == 0 then
-			table.sort(active, function(a, b)
-				local ca, cb = #mags[a].rounds, #mags[b].rounds
-				if ca ~= cb then return ca > cb end
-				return mags[a].mag:id() < mags[b].mag:id()
-			end)
-			for i = 1, remaining do
-				targets[active[i]] = targets[active[i]] + 1
-			end
-			break
-		end
 
-		local saturated = false
-		for i = #active, 1, -1 do
-			local index = active[i]
-			local space = mags[index].capacity - targets[index]
-			if space <= share then
-				targets[index] = mags[index].capacity
-				remaining = remaining - space
-				table.remove(active, i)
-				saturated = true
-			end
-		end
-		if not saturated then
-			for i = 1, #active do
-				targets[active[i]] = targets[active[i]] + share
-			end
-			remaining = remaining - share * #active
-		end
-	end
-	return targets
-end
+local balance_planner = create_balance_planner({
+	pick_ammo_section = pick_ammo_section,
+	section_matches_mark = section_matches_mark,
+})
 
 local function count_boxes_for_section(boxes, section)
 	local count = 0
@@ -572,43 +684,6 @@ local function count_boxes_for_section(boxes, section)
 		count = count + (list[i]:ammo_get_count() or 0)
 	end
 	return count
-end
-
-local function create_balance_unload_plan(groups, boxes)
-	local unload_plan, expected_ammo = {}, {}
-	for i = 1, #groups do
-		local group = groups[i]
-		local total = 0
-		for j = 1, #group.sections do
-			local section = group.sections[j]
-			local count = count_boxes_for_section(boxes, section)
-			expected_ammo[section] = count
-			total = total + count
-		end
-		for j = 1, #group.mags do
-			total = total + #group.mags[j].rounds
-		end
-
-		local targets = distribute_evenly(total, group.mags)
-		for j = 1, #group.mags do
-			local target = group.mags[j]
-			target.balance_target_count = targets[j]
-			local excess = math.max(0, #target.rounds - targets[j])
-			if excess > 0 then
-				local sections = {}
-				for k = 1, excess do
-					local section = target.rounds[#target.rounds - k + 1]
-					sections[#sections + 1] = section
-					expected_ammo[section] = (expected_ammo[section] or count_boxes_for_section(boxes, section)) + 1
-				end
-				unload_plan[#unload_plan + 1] = {
-					target = target,
-					sections = sections,
-				}
-			end
-		end
-	end
-	return unload_plan, expected_ammo
 end
 
 local function balance_boxes_ready(queue, boxes)
@@ -851,6 +926,15 @@ local function should_continue_in_field(aml_driver)
 		and cfg_enabled("continue_field", true)
 end
 
+local function new_autoload_queue(operation, values)
+	values.operation = operation
+	values.continue_field = should_continue_in_field(values.aml_driver)
+	values.aml_active = false
+	values.total = 0
+	values.touched = 0
+	return values
+end
+
 local function queue_uses_aml_field_loading(queue)
 	return queue and queue.aml_driver and field_load_is_enabled()
 end
@@ -953,10 +1037,67 @@ local function localized(english, polish)
 	return polish
 end
 
-local function finish_autoload(interrupted, reason, clear_spinner)
-	local queue = autoload_queue
-	if not queue then return end
-	autoload_queue = nil
+local function describe_queue_finish(interrupted, reason)
+	local state
+	local warning
+	if reason == "closed" then
+		state = localized("cancelled (inventory closed)", "przerwano (zamknieto ekwipunek)")
+	elseif reason == "key_cancelled" then
+		state = localized("cancelled by key", "przerwano klawiszem")
+	elseif reason == "spinner_cancelled" then
+		state = localized("cancelled using the spinner", "przerwano kliknieciem w spinner")
+	elseif reason == "aml_unavailable" then
+		state = localized("AML driver unavailable", "sterownik AML niedostepny")
+	elseif reason == "action" then
+		state = localized("interrupted by another action", "przerwano przez inna akcje")
+	elseif reason == "player_action" then
+		state = localized("interrupted by player action", "przerwano akcja gracza")
+	elseif reason == "speed_error" then
+		state = localized("Mags Reloaded speed error", "blad predkosci Mags Reloaded")
+	elseif reason == "aml_no_progress" then
+		state = localized("AML driver made no progress", "sterownik AML nie wykonal postepu")
+		warning = localized("Mags Autoload: AML could not load or unload a magazine", "Mags Autoload: AML nie mogl zaladowac ani rozladowac magazynka")
+	elseif reason == "balance_no_ammo" then
+		state = localized("balancing stopped: expected ammo was unavailable", "rozdzielanie przerwane: brak oczekiwanej amunicji")
+		warning = localized("Mags Autoload: balancing stopped because planned ammo is unavailable", "Mags Autoload: rozdzielanie przerwane, brak zaplanowanej amunicji")
+	elseif reason == "balance_unload_error" then
+		state = localized("balancing stopped: could not unload the planned rounds", "rozdzielanie przerwane: nie udalo sie wyladowac zaplanowanych naboi")
+		warning = localized("Mags Autoload: balancing stopped because magazine contents changed", "Mags Autoload: rozdzielanie przerwane, zawartosc magazynka ulegla zmianie")
+	elseif reason == "balance_aml_error" then
+		state = localized("balancing stopped: AML animation did not complete as planned", "rozdzielanie przerwane: animacja AML nie zakonczyla sie zgodnie z planem")
+		warning = localized("Mags Autoload: balancing stopped because the animated round count did not match the plan", "Mags Autoload: rozdzielanie przerwane, liczba naboi z animacji nie pasowala do planu")
+	else
+		state = interrupted and localized("interrupted", "przerwano") or localized("complete", "gotowe")
+	end
+	return state, warning
+end
+
+local function queue_finish_report(queue, state)
+	if queue.operation == "balance" then
+		return string.format(
+			localized("Mags Autoload: %s; changed %d magazines (unloaded %d, loaded %d rounds)", "Mags Autoload: %s; zmieniono %d magazynkow (wyladowano %d, zaladowano %d naboi)"),
+			state,
+			queue.touched,
+			queue.unloaded_rounds or 0,
+			queue.total
+		)
+	elseif queue.operation == "unload_all" then
+		return string.format(
+			localized("Mags Autoload: %s; unloaded %d magazines, %d rounds", "Mags Autoload: %s; rozladowano %d magazynkow, %d naboi"),
+			state,
+			queue.touched,
+			queue.unloaded_rounds or queue.total
+		)
+	end
+	return string.format(
+		localized("Mags Autoload: %s, %d magazines, +%d rounds", "Mags Autoload: %s, magazynkow: %d, naboi: +%d"),
+		state,
+		queue.touched,
+		queue.total
+	)
+end
+
+local function account_active_queue_progress(queue)
 	if queue.aml_active then
 		local target = queue.aml_target_mag or queue.mags[queue.mag_index]
 		local mag_data = target and magazine_binder.get_data(target.mag:id())
@@ -980,6 +1121,9 @@ local function finish_autoload(interrupted, reason, clear_spinner)
 			end
 		end
 	end
+end
+
+local function stop_queue_resources(queue, interrupted, clear_spinner)
 	if queue.operation == "balance" and queue.balance_action_started and magazines and magazines.do_interrupt then
 		magazines.do_interrupt()
 		queue.balance_action_started = false
@@ -997,60 +1141,17 @@ local function finish_autoload(interrupted, reason, clear_spinner)
 	if queue.total > 0 or (queue.unloaded_rounds or 0) > 0 then
 		magazines.timed_refresh()
 	end
+end
 
-	local state
-	if reason == "closed" then
-		state = localized("cancelled (inventory closed)", "przerwano (zamknieto ekwipunek)")
-	elseif reason == "key_cancelled" then
-		state = localized("cancelled by key", "przerwano klawiszem")
-	elseif reason == "spinner_cancelled" then
-		state = localized("cancelled using the spinner", "przerwano kliknieciem w spinner")
-	elseif reason == "aml_unavailable" then
-		state = localized("AML driver unavailable", "sterownik AML niedostepny")
-	elseif reason == "action" then
-		state = localized("interrupted by another action", "przerwano przez inna akcje")
-	elseif reason == "player_action" then
-		state = localized("interrupted by player action", "przerwano akcja gracza")
-	elseif reason == "speed_error" then
-		state = localized("Mags Reloaded speed error", "blad predkosci Mags Reloaded")
-	elseif reason == "aml_no_progress" then
-		state = localized("AML driver made no progress", "sterownik AML nie wykonal postepu")
-		notify(localized("Mags Autoload: AML could not load or unload a magazine", "Mags Autoload: AML nie mogl zaladowac ani rozladowac magazynka"))
-	elseif reason == "balance_no_ammo" then
-		state = localized("balancing stopped: expected ammo was unavailable", "rozdzielanie przerwane: brak oczekiwanej amunicji")
-		notify(localized("Mags Autoload: balancing stopped because planned ammo is unavailable", "Mags Autoload: rozdzielanie przerwane, brak zaplanowanej amunicji"))
-	elseif reason == "balance_unload_error" then
-		state = localized("balancing stopped: could not unload the planned rounds", "rozdzielanie przerwane: nie udalo sie wyladowac zaplanowanych naboi")
-		notify(localized("Mags Autoload: balancing stopped because magazine contents changed", "Mags Autoload: rozdzielanie przerwane, zawartosc magazynka ulegla zmianie"))
-	elseif reason == "balance_aml_error" then
-		state = localized("balancing stopped: AML animation did not complete as planned", "rozdzielanie przerwane: animacja AML nie zakonczyla sie zgodnie z planem")
-		notify(localized("Mags Autoload: balancing stopped because the animated round count did not match the plan", "Mags Autoload: rozdzielanie przerwane, liczba naboi z animacji nie pasowala do planu"))
-	else
-		state = interrupted and localized("interrupted", "przerwano") or localized("complete", "gotowe")
-	end
-	if queue.operation == "balance" then
-		report(string.format(
-			localized("Mags Autoload: %s; changed %d magazines (unloaded %d, loaded %d rounds)", "Mags Autoload: %s; zmieniono %d magazynkow (wyladowano %d, zaladowano %d naboi)"),
-			state,
-			queue.touched,
-			queue.unloaded_rounds or 0,
-			queue.total
-		))
-	elseif queue.operation == "unload_all" then
-		report(string.format(
-			localized("Mags Autoload: %s; unloaded %d magazines, %d rounds", "Mags Autoload: %s; rozladowano %d magazynkow, %d naboi"),
-			state,
-			queue.touched,
-			queue.unloaded_rounds or queue.total
-		))
-	else
-		report(string.format(
-			localized("Mags Autoload: %s, %d magazines, +%d rounds", "Mags Autoload: %s, magazynkow: %d, naboi: +%d"),
-			state,
-			queue.touched,
-			queue.total
-		))
-	end
+local function finish_autoload(interrupted, reason, clear_spinner)
+	local queue = autoload_queue
+	if not queue then return end
+	autoload_queue = nil
+	account_active_queue_progress(queue)
+	stop_queue_resources(queue, interrupted, clear_spinner)
+	local state, warning = describe_queue_finish(interrupted, reason)
+	if warning then notify(warning) end
+	report(queue_finish_report(queue, state))
 	dbg("%s: %s magazynkow, +%s naboi", state, queue.touched, queue.total)
 end
 
@@ -1085,20 +1186,16 @@ local function aml_fallback_message(reason)
 end
 
 local function begin_autoload(mags, boxes, delay, refresh_boxes, skipped, aml_driver, fallback_reason)
-	autoload_queue = {
+	autoload_queue = new_autoload_queue("autoload", {
 		mags = mags,
 		boxes = boxes,
 		aml_driver = aml_driver,
-		continue_field = should_continue_in_field(aml_driver),
 		aml_fallback_reason = fallback_reason,
 		refresh_boxes = refresh_boxes,
 		mag_index = 1,
 		mag_touched = false,
-		total = 0,
-		touched = 0,
-		aml_active = false,
 		next_at = time_global() + (aml_driver and 0 or delay * 1000),
-	}
+	})
 	if aml_driver then
 		set_aml_autoload_speed(autoload_queue)
 	else
@@ -1260,64 +1357,26 @@ local function process_queue_unload(queue)
 end
 
 local function prepare_balance_targets(queue, boxes)
-	local targets, available = {}, {}
+	local available, current_counts = {}, {}
 	for i = 1, #queue.groups do
-		for j = 1, #queue.groups[i].sections do
-			local section = queue.groups[i].sections[j]
+		local group = queue.groups[i]
+		for j = 1, #group.sections do
+			local section = group.sections[j]
 			if available[section] == nil then
 				available[section] = count_boxes_for_section(boxes, section)
 			end
 		end
-	end
-
-	for i = 1, #queue.groups do
-		local group = queue.groups[i]
-		local deficits = {}
 		for j = 1, #group.mags do
 			local target = group.mags[j]
-			local current = loaded_round_count(target.mag)
-			if current > target.balance_target_count then
-				return nil
-			end
-			local need = target.balance_target_count - current
-			target.balance_plan = {}
-			deficits[j] = need
-		end
-
-		for j = 1, #group.mags do
-			local target = group.mags[j]
-			local need = deficits[j]
-			while need > 0 do
-				local chosen_section, chosen_count = nil, 0
-				local preferred_count = target.preferred_ammo and (available[target.preferred_ammo] or 0) or 0
-				if preferred_count > 0 then
-					chosen_section, chosen_count = target.preferred_ammo, preferred_count
-				else
-					for k = 1, #group.sections do
-						local section = group.sections[k]
-						local count = available[section] or 0
-						if count > chosen_count then
-							chosen_section, chosen_count = section, count
-						end
-					end
-				end
-				if not chosen_section then return nil end
-				-- bierzemy tyle naboi jednego typu, ile sie da: jedna sesja animacji zamiast wielu
-				local take = math.min(need, chosen_count)
-				for _ = 1, take do
-					target.balance_plan[#target.balance_plan + 1] = chosen_section
-				end
-				available[chosen_section] = available[chosen_section] - take
-				need = need - take
-			end
-			if #target.balance_plan > 0 then
-				target.balance_plan_index = 1
-				targets[#targets + 1] = target
-				dbg("balance plan mag=%s preferred=%s load=%s", target.mag:id(), tostring(target.preferred_ammo), table.concat(target.balance_plan, ","))
-			end
+			current_counts[target] = loaded_round_count(target.mag)
 		end
 	end
-	table.sort(targets, function(a, b) return a.mag:id() < b.mag:id() end)
+	local targets = balance_planner.create_load_plan(queue.groups, available, current_counts)
+	if not targets then return nil end
+	for i = 1, #targets do
+		local target = targets[i]
+		dbg("balance plan mag=%s preferred=%s load=%s", target.mag:id(), tostring(target.preferred_ammo), table.concat(target.balance_plan, ","))
+	end
 	return targets
 end
 
@@ -1408,22 +1467,7 @@ local function process_balance_aml_unload(queue, plan, now)
 	end
 end
 
-local function process_balance_unload(queue)
-	local now = time_global()
-	if now < queue.next_at then return end
-
-	local plan = queue.unload_plan[queue.unload_index]
-	if not plan then
-		queue.phase = "settle"
-		queue.next_at = now + 300
-		magazines.inventory_refresh(2)
-		return
-	end
-	if queue.aml_driver then
-		process_balance_aml_unload(queue, plan, now)
-		return
-	end
-
+local function process_balance_round_unload(queue, plan, now)
 	local target = plan.target
 	if not queue.round_unload_active then
 		queue.round_unload_active = true
@@ -1473,6 +1517,24 @@ local function process_balance_unload(queue)
 			queue.next_at = now + 300
 		end
 	end
+end
+
+local function process_balance_unload(queue)
+	local now = time_global()
+	if now < queue.next_at then return end
+
+	local plan = queue.unload_plan[queue.unload_index]
+	if not plan then
+		queue.phase = "settle"
+		queue.next_at = now + 300
+		magazines.inventory_refresh(2)
+		return
+	end
+	if queue.aml_driver then
+		process_balance_aml_unload(queue, plan, now)
+		return
+	end
+	process_balance_round_unload(queue, plan, now)
 end
 
 local function start_balance_aml_load(queue, target)
@@ -1552,44 +1614,35 @@ local function process_balance_aml_load(queue, now)
 	end
 end
 
-local function process_balance_queue(queue)
-	if not inventory_open() and not queue_can_continue_in_field(queue) then
-		finish_autoload(true, "closed", true)
-		return
-	end
-	if queue.phase == "unload" then
-		process_balance_unload(queue)
-		return
-	end
-	if queue.phase == "settle" then
-		if time_global() < queue.next_at then return end
-		local boxes = collect_ammo_boxes()
-		if not balance_boxes_ready(queue, boxes) then
-			queue.settle_attempts = (queue.settle_attempts or 0) + 1
-			if queue.settle_attempts < 30 then
-				queue.next_at = time_global() + 100
-				return
-			end
-			finish_autoload(true, "balance_no_ammo", true)
+local function process_balance_settle(queue)
+	if time_global() < queue.next_at then return end
+	local boxes = collect_ammo_boxes()
+	if not balance_boxes_ready(queue, boxes) then
+		queue.settle_attempts = (queue.settle_attempts or 0) + 1
+		if queue.settle_attempts < 30 then
+			queue.next_at = time_global() + 100
 			return
 		end
-		queue.load_targets = prepare_balance_targets(queue, boxes)
-		if not queue.load_targets then
-			finish_autoload(true, "balance_no_ammo", true)
-			return
-		end
-		if #queue.load_targets == 0 then
-			finish_autoload(false)
-			return
-		end
-		queue.boxes = boxes
-		queue.phase = "load"
-		queue.load_index = 1
-		queue.next_at = time_global()
-		set_autoload_spinner(queue, queue.load_targets[1].mag)
+		finish_autoload(true, "balance_no_ammo", true)
 		return
 	end
+	queue.load_targets = prepare_balance_targets(queue, boxes)
+	if not queue.load_targets then
+		finish_autoload(true, "balance_no_ammo", true)
+		return
+	end
+	if #queue.load_targets == 0 then
+		finish_autoload(false)
+		return
+	end
+	queue.boxes = boxes
+	queue.phase = "load"
+	queue.load_index = 1
+	queue.next_at = time_global()
+	set_autoload_spinner(queue, queue.load_targets[1].mag)
+end
 
+local function process_balance_load(queue)
 	if queue.aml_driver and queue.aml_active then
 		process_balance_aml_load(queue, time_global())
 		return
@@ -1645,6 +1698,20 @@ local function process_balance_queue(queue)
 		return
 	end
 	queue.next_at = now + delay * 1000
+end
+
+local function process_balance_queue(queue)
+	if not inventory_open() and not queue_can_continue_in_field(queue) then
+		finish_autoload(true, "closed", true)
+		return
+	end
+	if queue.phase == "unload" then
+		process_balance_unload(queue)
+	elseif queue.phase == "settle" then
+		process_balance_settle(queue)
+	else
+		process_balance_load(queue)
+	end
 end
 
 local function process_aml_queue(queue)
@@ -1750,24 +1817,83 @@ local function start_scanned_autoload(mags, boxes, mode)
 	begin_autoload(selected, boxes, delay, replaced and not aml_driver, skipped, aml_driver, fallback_reason)
 end
 
-local function start_balance()
+local function validate_balance_apis(aml_driver, unload_plan)
+	if aml_driver then
+		if not install_balance_round_hooks() then
+			notify(localized("Mags Autoload: AML single-round API is unavailable; balancing was not started", "Mags Autoload: brak API AML dla pojedynczych naboi; balansowanie nie zostalo uruchomione"))
+			return false
+		end
+		if not (
+			magazines.begin_mag_load
+			and magazines.begin_round_loop
+			and magazines.get_mag_time
+			and magazines.action_start_magload
+			and magazines.do_interrupt
+			and magazines.unload_one_round
+		) then
+			notify(localized("Mags Autoload: AML host API is incomplete; balancing was not started", "Mags Autoload: API AML jest niekompletne; balansowanie nie zostalo uruchomione"))
+			return false
+		end
+	elseif #unload_plan > 0 and not (
+		magazines.unload_one_round
+		and magazines.get_mag_time
+		and magazines.action_start_magload
+		and magazines.do_interrupt
+	) then
+		notify(localized("Mags Autoload: single-round unload API is unavailable; balancing was not started", "Mags Autoload: brak API rozladowania pojedynczego naboju; balansowanie nie zostalo uruchomione"))
+		return false
+	end
+	return true
+end
+
+local function begin_balance_queue(groups, selected, unload_plan, expected_ammo, mix_ammo, aml_driver, fallback_reason)
+	autoload_queue = new_autoload_queue("balance", {
+		phase = #unload_plan > 0 and "unload" or "settle",
+		mags = selected,
+		groups = groups,
+		unload_plan = unload_plan,
+		unload_index = 1,
+		expected_ammo = expected_ammo,
+		aml_driver = aml_driver,
+		unloaded_rounds = 0,
+		balance_action_started = false,
+		next_at = time_global(),
+	})
+	if aml_driver then
+		set_aml_autoload_speed(autoload_queue)
+	end
+
+	local message = localized("Mags Autoload: balancing Loadout magazines", "Mags Autoload: wyrownywanie magazynkow Loadoutu")
+	if fallback_reason then
+		message = string.format("%s; %s", message, aml_fallback_message(fallback_reason) or "")
+	end
+	notify(message)
+	dbg("balance plan: %s groups, %s magazines, %s partial unloads, mix=%s", #groups, #selected, #unload_plan, tostring(mix_ammo))
+end
+
+local function handle_operation_start_conflict()
 	if autoload_queue then
 		finish_autoload(true, "key_cancelled", true)
-		return
+		return true
 	end
 	if pending_autoload_start then
 		pending_autoload_start = nil
 		report(localized("Mags Autoload: cancelled by key", "Mags Autoload: przerwano klawiszem"))
-		return
+		return true
 	end
 	if magazines.action_in_progress and magazines.action_in_progress() then
 		notify(localized("Mags Autoload: wait for the current magazine action", "Mags Autoload: poczekaj na zakonczenie obecnej akcji"))
-		return
+		return true
 	end
+	return false
+end
 
-	local candidates, boxes, stock = scan_balance_inventory()
+local function start_balance()
+	if handle_operation_start_conflict() then return end
+
+	local candidates, boxes, stock, ammo_counts = scan_balance_inventory()
 	local mix_ammo = cfg_enabled("balance_mix", DEFAULT_BALANCE_MIX)
-	local groups, selected = build_balance_groups(candidates, stock, mix_ammo)
+	local groups, selected = balance_planner.build_groups(candidates, stock, mix_ammo)
 	if #selected == 0 then
 		notify(localized("Mags Autoload: no Loadout magazine groups to balance", "Mags Autoload: brak grup magazynkow Loadoutu do wyrownania"))
 		return
@@ -1780,62 +1906,11 @@ local function start_balance()
 		end
 	end
 
-	local unload_plan, expected_ammo = create_balance_unload_plan(groups, boxes)
+	local unload_plan, expected_ammo = balance_planner.create_unload_plan(groups, ammo_counts)
 	local aml_driver, fallback_reason = get_aml_driver()
-	if aml_driver then
-		if not install_balance_round_hooks() then
-			notify(localized("Mags Autoload: AML single-round API is unavailable; balancing was not started", "Mags Autoload: brak API AML dla pojedynczych naboi; balansowanie nie zostalo uruchomione"))
-			return
-		end
-		if not (
-			magazines.begin_mag_load
-			and magazines.begin_round_loop
-			and magazines.get_mag_time
-			and magazines.action_start_magload
-			and magazines.do_interrupt
-			and magazines.unload_one_round
-		) then
-			notify(localized("Mags Autoload: AML host API is incomplete; balancing was not started", "Mags Autoload: API AML jest niekompletne; balansowanie nie zostalo uruchomione"))
-			return
-		end
-	elseif #unload_plan > 0 and not (
-		magazines.unload_one_round
-		and magazines.get_mag_time
-		and magazines.action_start_magload
-		and magazines.do_interrupt
-	) then
-		notify(localized("Mags Autoload: single-round unload API is unavailable; balancing was not started", "Mags Autoload: brak API rozladowania pojedynczego naboju; balansowanie nie zostalo uruchomione"))
-		return
-	end
+	if not validate_balance_apis(aml_driver, unload_plan) then return end
 
-	autoload_queue = {
-		operation = "balance",
-		phase = #unload_plan > 0 and "unload" or "settle",
-		mags = selected,
-		groups = groups,
-		unload_plan = unload_plan,
-		unload_index = 1,
-		expected_ammo = expected_ammo,
-		aml_driver = aml_driver,
-		continue_field = should_continue_in_field(aml_driver),
-		aml_active = false,
-		total = 0,
-		touched = 0,
-		unloaded_rounds = 0,
-		balance_action_started = false,
-		next_at = time_global(),
-	}
-	if aml_driver then
-		set_aml_autoload_speed(autoload_queue)
-	end
-
-	local message = localized("Mags Autoload: balancing Loadout magazines", "Mags Autoload: wyrownywanie magazynkow Loadoutu")
-	if fallback_reason then
-		message = string.format("%s; %s", message, aml_fallback_message(fallback_reason) or "")
-	end
-	notify(message)
-
-	dbg("balance plan: %s groups, %s magazines, %s partial unloads, mix=%s", #groups, #selected, #unload_plan, tostring(mix_ammo))
+	begin_balance_queue(groups, selected, unload_plan, expected_ammo, mix_ammo, aml_driver, fallback_reason)
 end
 
 local function scan_non_loadout_magazines()
@@ -1855,19 +1930,7 @@ local function scan_non_loadout_magazines()
 end
 
 local function start_unload_all()
-	if autoload_queue then
-		finish_autoload(true, "key_cancelled", true)
-		return
-	end
-	if pending_autoload_start then
-		pending_autoload_start = nil
-		report(localized("Mags Autoload: cancelled by key", "Mags Autoload: przerwano klawiszem"))
-		return
-	end
-	if magazines.action_in_progress and magazines.action_in_progress() then
-		notify(localized("Mags Autoload: wait for the current magazine action", "Mags Autoload: poczekaj na zakonczenie obecnej akcji"))
-		return
-	end
+	if handle_operation_start_conflict() then return end
 
 	local mags = scan_non_loadout_magazines()
 	if #mags == 0 then
@@ -1880,18 +1943,13 @@ local function start_unload_all()
 		return
 	end
 
-	autoload_queue = {
-		operation = "unload_all",
+	autoload_queue = new_autoload_queue("unload_all", {
 		phase = "unload",
 		mags = mags,
 		aml_driver = aml_driver,
-		continue_field = should_continue_in_field(aml_driver),
-		aml_active = false,
 		mag_index = 1,
-		total = 0,
-		touched = 0,
 		unloaded_rounds = 0,
-	}
+	})
 	notify(localized("Mags Autoload: unloading magazines outside the Loadout", "Mags Autoload: rozladowywanie magazynkow spoza Loadoutu"))
 
 	if not aml_driver then
@@ -1910,41 +1968,7 @@ local function start_unload_all()
 	end
 end
 
-local function process_autoload()
-	if pending_autoload_start and not autoload_queue then
-		if not inventory_open() then
-			pending_autoload_start = nil
-			report(localized("Mags Autoload: cancelled because inventory was closed", "Mags Autoload: anulowano po zamknieciu ekwipunku"))
-		elseif not (magazines.action_in_progress and magazines.action_in_progress()) then
-			local pending = pending_autoload_start
-			pending_autoload_start = nil
-			local mags, boxes = scan_loadout()
-			if #mags > 0 then
-				start_scanned_autoload(mags, boxes, pending.mode)
-			else
-				notify(localized("Mags Autoload: no magazines to load after the action", "Mags Autoload: po akcji brak magazynkow do zaladowania"))
-			end
-		end
-	end
-
-	local queue = autoload_queue
-	if not queue then return end
-
-	if not inventory_open() and not queue_can_continue_in_field(queue) then
-		finish_autoload(true, "closed", true)
-		return
-	end
-	if queue.operation == "balance" then
-		process_balance_queue(queue)
-		return
-	elseif queue.operation == "unload_all" then
-		process_queue_unload(queue)
-		return
-	end
-	if queue.aml_driver then
-		process_aml_queue(queue)
-		return
-	end
+local function process_standard_autoload_queue(queue)
 	if magazines.action_in_progress and magazines.action_in_progress() then
 		finish_autoload(true, "action")
 		return
@@ -2010,6 +2034,50 @@ local function process_autoload()
 		end
 	end
 	queue.next_at = now + wait * 1000
+end
+
+local function process_active_autoload_queue(queue)
+	if not inventory_open() and not queue_can_continue_in_field(queue) then
+		finish_autoload(true, "closed", true)
+		return
+	end
+	if queue.operation == "balance" then
+		process_balance_queue(queue)
+		return
+	elseif queue.operation == "unload_all" then
+		process_queue_unload(queue)
+		return
+	end
+	if queue.aml_driver then
+		process_aml_queue(queue)
+		return
+	end
+	process_standard_autoload_queue(queue)
+end
+
+local function process_pending_autoload_start()
+	if not pending_autoload_start or autoload_queue then return end
+	if not inventory_open() then
+		pending_autoload_start = nil
+		report(localized("Mags Autoload: cancelled because inventory was closed", "Mags Autoload: anulowano po zamknieciu ekwipunku"))
+		return
+	end
+	if magazines.action_in_progress and magazines.action_in_progress() then return end
+
+	local pending = pending_autoload_start
+	pending_autoload_start = nil
+	local mags, boxes = scan_loadout()
+	if #mags > 0 then
+		start_scanned_autoload(mags, boxes, pending.mode)
+	else
+		notify(localized("Mags Autoload: no magazines to load after the action", "Mags Autoload: po akcji brak magazynkow do zaladowania"))
+	end
+end
+
+local function process_autoload()
+	process_pending_autoload_start()
+	local queue = autoload_queue
+	if queue then process_active_autoload_queue(queue) end
 end
 
 function autoload_all()
@@ -2294,6 +2362,31 @@ function on_item_use(obj)
 end
 
 local original_field_busy_hands_tick
+local function field_busy_hands_tick(...)
+	local queue = autoload_queue
+	if not queue_uses_aml_field_loading(queue) then
+		return original_field_busy_hands_tick(...)
+	end
+
+	if IsMoveState("mcSprint") and tonumber(get_cfg("sprint_mode", DEFAULT_SPRINT_MODE)) == 1 then
+		return
+	end
+
+	local was_active = magazines.action_in_progress and magazines.action_in_progress()
+	local result = original_field_busy_hands_tick(...)
+	if autoload_queue == queue and was_active
+		and magazines.action_in_progress and not magazines.action_in_progress()
+	then
+		-- Przerwanie polecen gracza (bron, skok, uzycie przedmiotu) obsluguja
+		-- on_before_key_press i actor_on_item_use. Tutaj: sprint konczy kolejke
+		-- (tryb "przerwij"), a chwilowe zajecie rak tuz po zamknieciu EQ wznawiamy.
+		if IsMoveState("mcSprint") or not request_transient_resume(queue) then
+			finish_autoload(true, "action", true)
+		end
+	end
+	return result
+end
+
 local function install_field_queue_hooks()
 	if original_field_busy_hands_tick or not (mag_field_load and mag_field_load.busy_hands_tick) then
 		return
@@ -2301,28 +2394,7 @@ local function install_field_queue_hooks()
 
 	original_field_busy_hands_tick = mag_field_load.busy_hands_tick
 	mag_field_load.busy_hands_tick = function(...)
-		local queue = autoload_queue
-		if not queue_uses_aml_field_loading(queue) then
-			return original_field_busy_hands_tick(...)
-		end
-
-		if IsMoveState("mcSprint") and tonumber(get_cfg("sprint_mode", DEFAULT_SPRINT_MODE)) == 1 then
-			return
-		end
-
-		local was_active = magazines.action_in_progress and magazines.action_in_progress()
-		local result = original_field_busy_hands_tick(...)
-		if autoload_queue == queue and was_active
-			and magazines.action_in_progress and not magazines.action_in_progress()
-		then
-			-- Przerwanie polecen gracza (bron, skok, uzycie przedmiotu) obsluguja
-			-- on_before_key_press i actor_on_item_use. Tutaj: sprint konczy kolejke
-			-- (tryb "przerwij"), a chwilowe zajecie rak tuz po zamknieciu EQ wznawiamy.
-			if IsMoveState("mcSprint") or not request_transient_resume(queue) then
-				finish_autoload(true, "action", true)
-			end
-		end
-		return result
+		return field_busy_hands_tick(...)
 	end
 end
 
@@ -2354,30 +2426,7 @@ local function trace_state(queue)
 	end
 end
 
-function on_update()
-	track_weapon_state()
-	process_weapon_restore()
-	local queue = autoload_queue
-	if queue and queue.restore_slot == nil then
-		queue.restore_slot = last_active_slot or false
-	end
-	if queue then
-		if inventory_open() then
-			queue.closed_at = nil
-			queue.field_start = nil
-		elseif not queue.closed_at and not queue.field_start then
-			queue.closed_at = time_global()
-		end
-		if get_cfg("debug", DEFAULT_DEBUG) then trace_state(queue) end
-	else
-		trace_last = nil
-	end
-	if not autoload_queue and not pending_autoload_start and not inventory_open() then
-		return
-	end
-	install_field_queue_hooks()
-	process_autoload()
-
+local function poll_input_keys()
 	local mode = actor_menu and actor_menu.get_last_mode and actor_menu.get_last_mode()
 	if mode ~= last_mode then
 		last_mode = mode
@@ -2408,6 +2457,32 @@ function on_update()
 	end
 end
 
+function on_update()
+	track_weapon_state()
+	process_weapon_restore()
+	local queue = autoload_queue
+	if queue and queue.restore_slot == nil then
+		queue.restore_slot = last_active_slot or false
+	end
+	if queue then
+		if inventory_open() then
+			queue.closed_at = nil
+			queue.field_start = nil
+		elseif not queue.closed_at and not queue.field_start then
+			queue.closed_at = time_global()
+		end
+		if get_cfg("debug", DEFAULT_DEBUG) then trace_state(queue) end
+	else
+		trace_last = nil
+	end
+	if not autoload_queue and not pending_autoload_start and not inventory_open() then
+		return
+	end
+	install_field_queue_hooks()
+	process_autoload()
+	poll_input_keys()
+end
+
 function on_game_start()
 	printf("[mags_autoload] on_game_start, callbacks registered")
 	autoload_queue = nil
@@ -2422,4 +2497,16 @@ function on_game_start()
 	RegisterScriptCallback("on_before_key_press", on_before_key_press)
 	RegisterScriptCallback("actor_on_update", on_update)
 	RegisterScriptCallback("actor_on_item_use", on_item_use)
+end
+
+if MAGS_AUTOLOAD_TEST == true then
+	MAGS_AUTOLOAD_TEST_API = {
+		autoload_all = autoload_all,
+		balance_planner = balance_planner,
+		on_key_press = on_key_press,
+		on_update = on_update,
+		queue_active = function() return autoload_queue ~= nil end,
+		start_balance = start_balance,
+		start_unload_all = start_unload_all,
+	}
 end
