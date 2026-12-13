@@ -1,7 +1,12 @@
 # Changelog
 
+## v0.27
+
+- Improved the MCM layout with dedicated tabs and restored localized option names and descriptions.
+
 ## v0.26.1-test
 
+- MCM options are now organized into Autoload, Balancing, Unloading, AML / Field mode, and Reports & diagnostics tabs. Existing settings remain readable after the layout change.
 - Field mode: the key combination is now fully configurable in MCM
   (*Key combination outside the inventory*): **Key alone**, **Alt / Ctrl / Shift + key**,
   or **Custom key + key** with your own key (*Custom combination key*).

@@ -9,6 +9,36 @@
 	<string id="ui_mcm_mags_autoload_title">
 		<text>Mags Autoload</text>
 	</string>
+	<string id="ui_mcm_menu_ma_autoload">
+		<text>Autoload</text>
+	</string>
+	<string id="ui_mcm_menu_ma_balance">
+		<text>Balancing</text>
+	</string>
+	<string id="ui_mcm_menu_ma_unload">
+		<text>Unloading</text>
+	</string>
+	<string id="ui_mcm_menu_ma_aml">
+		<text>AML / Field mode</text>
+	</string>
+	<string id="ui_mcm_menu_ma_reports">
+		<text>Reports &amp; diagnostics</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_tab_autoload">
+		<text>Autoload settings</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_tab_balance">
+		<text>Magazine balancing</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_tab_unload">
+		<text>Magazine unloading</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_tab_aml">
+		<text>AML and field mode</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_tab_reports">
+		<text>Reports and diagnostics</text>
+	</string>
 	<string id="ui_mcm_mags_autoload_key">
 		<text>Autoload key</text>
 	</string>

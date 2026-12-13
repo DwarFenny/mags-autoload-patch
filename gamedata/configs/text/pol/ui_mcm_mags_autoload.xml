@@ -9,6 +9,36 @@
 	<string id="ui_mcm_mags_autoload_title">
 		<text>Mags Autoload</text>
 	</string>
+	<string id="ui_mcm_menu_ma_autoload">
+		<text>Auto&#322;adowanie</text>
+	</string>
+	<string id="ui_mcm_menu_ma_balance">
+		<text>R&#243;wnowa&#380;enie</text>
+	</string>
+	<string id="ui_mcm_menu_ma_unload">
+		<text>Roz&#322;adowywanie</text>
+	</string>
+	<string id="ui_mcm_menu_ma_aml">
+		<text>AML / tryb poza ekwipunkiem</text>
+	</string>
+	<string id="ui_mcm_menu_ma_reports">
+		<text>Raporty i diagnostyka</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_tab_autoload">
+		<text>Ustawienia auto&#322;adowania</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_tab_balance">
+		<text>R&#243;wnowa&#380;enie magazynk&#243;w</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_tab_unload">
+		<text>Roz&#322;adowywanie magazynk&#243;w</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_tab_aml">
+		<text>AML i tryb poza ekwipunkiem</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_tab_reports">
+		<text>Raporty i diagnostyka</text>
+	</string>
 	<string id="ui_mcm_mags_autoload_key">
 		<text>Klawisz auto&#322;adowania</text>
 	</string>

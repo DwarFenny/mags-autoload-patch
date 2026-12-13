@@ -1,5 +1,5 @@
 --[[
-    mags_autoload.script  (v0.26.1-test)
+    mags_autoload.script  (v0.27)
     Addon do GAMMA Mags Reloaded.
 
     Skanuje ekwipunek jednorazowo i po kolei uzupelnia magazynki Loadoutu.
@@ -10,7 +10,7 @@
 ]]
 
 -- znacznik: pojawi sie w logu przy ladowaniu skryptu (zawsze, niezaleznie od debug)
-printf("[mags_autoload] script file loaded (v0.26.1-test, mags_autoload_mcm)")
+printf("[mags_autoload] script file loaded (v0.27, mags_autoload_mcm)")
 
 -- Konfiguracja przez MCM: Opcje -> MCM -> Mags Autoload
 -- Jesli MCM nie jest zaladowany, uzywane sa wartosci domyslne ponizej.
@@ -38,8 +38,35 @@ local MAX_RESUME_TRIES = 6
 local MAX_START_RETRIES = 6
 local get_aml_driver
 
+local MCM_TAB_BY_SETTING = {
+	key = "ma_autoload",
+	speed = "ma_autoload",
+	marked_mode = "ma_autoload",
+	balance_enabled = "ma_balance",
+	balance_key_mode = "ma_balance",
+	balance_key = "ma_balance",
+	balance_mix = "ma_balance",
+	step_gap = "ma_balance",
+	unload_all_enabled = "ma_unload",
+	unload_all_key = "ma_unload",
+	continue_field = "ma_aml",
+	field_enabled = "ma_aml",
+	field_modifier = "ma_aml",
+	field_modifier_key = "ma_aml",
+	close_grace = "ma_aml",
+	sprint_mode = "ma_aml",
+	language = "ma_reports",
+	show_report = "ma_reports",
+	debug = "ma_reports",
+}
+
 local function get_cfg(id, default)
 	if ui_mcm then
+		local tab = MCM_TAB_BY_SETTING[id]
+		if tab then
+			local v = ui_mcm.get("mags_autoload/" .. tab .. "/" .. id)
+			if v ~= nil then return v end
+		end
 		local v = ui_mcm.get("mags_autoload/" .. id)
 		if v ~= nil then return v end
 	end
@@ -69,47 +96,61 @@ end
 
 function on_mcm_load()
 	return {
-		id = "mags_autoload", sh = true,
+		id = "mags_autoload",
 		gr = {
-			{id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_mags_autoload_title", size = {512, 50}, spacing = 20},
-			{id = "key", type = "key_bind", val = 2, def = DEFAULT_KEY},
-			{id = "speed", type = "track", val = 2, min = 0.25, max = 5.0, step = 0.05, def = DEFAULT_SPEED},
-			{id = "balance_enabled", type = "check", val = 1, def = DEFAULT_BALANCE_ENABLED},
-			{id = "balance_key_mode", type = "list", val = 2, def = DEFAULT_BALANCE_KEY_MODE, content = {
-				{0, "balance_same_key"},
-				{1, "balance_separate_key"},
+			{id = "ma_autoload", sh = true, gr = {
+				{id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_mags_autoload_tab_autoload", size = {512, 50}, spacing = 20},
+				{id = "key", type = "key_bind", hint = "mags_autoload_key", val = 2, def = DEFAULT_KEY},
+				{id = "speed", type = "track", hint = "mags_autoload_speed", val = 2, min = 0.25, max = 5.0, step = 0.05, def = DEFAULT_SPEED},
+				{id = "marked_mode", type = "list", hint = "mags_autoload_marked_mode", val = 2, def = DEFAULT_MARKED_MODE, content = {
+					{0, "skip_conflict"},
+					{1, "mix_marked_ammo"},
+					{2, "replace_marked_ammo"},
+				}},
 			}},
-			{id = "balance_key", type = "key_bind", val = 2, def = DEFAULT_BALANCE_KEY},
-			{id = "balance_mix", type = "check", val = 1, def = DEFAULT_BALANCE_MIX},
-			{id = "continue_field", type = "check", val = 1, def = true},
-			{id = "field_enabled", type = "check", val = 1, def = DEFAULT_FIELD_ENABLED},
-			{id = "field_modifier", type = "list", val = 2, def = DEFAULT_FIELD_MODIFIER, content = {
-				{0, "field_mod_none"},
-				{1, "field_mod_alt"},
-				{2, "field_mod_ctrl"},
-				{3, "field_mod_shift"},
-				{4, "field_mod_custom"},
+			{id = "ma_balance", sh = true, gr = {
+				{id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_mags_autoload_tab_balance", size = {512, 50}, spacing = 20},
+				{id = "balance_enabled", type = "check", hint = "mags_autoload_balance_enabled", val = 1, def = DEFAULT_BALANCE_ENABLED},
+				{id = "balance_key_mode", type = "list", hint = "mags_autoload_balance_key_mode", val = 2, def = DEFAULT_BALANCE_KEY_MODE, content = {
+					{0, "balance_same_key"},
+					{1, "balance_separate_key"},
+				}},
+				{id = "balance_key", type = "key_bind", hint = "mags_autoload_balance_key", val = 2, def = DEFAULT_BALANCE_KEY},
+				{id = "balance_mix", type = "check", hint = "mags_autoload_balance_mix", val = 1, def = DEFAULT_BALANCE_MIX},
+				{id = "step_gap", type = "track", hint = "mags_autoload_step_gap", val = 2, min = 0, max = 1000, step = 50, def = DEFAULT_STEP_GAP},
 			}},
-			{id = "field_modifier_key", type = "key_bind", val = 2, def = DEFAULT_FIELD_MODIFIER_KEY},
-			{id = "step_gap", type = "track", val = 2, min = 0, max = 1000, step = 50, def = DEFAULT_STEP_GAP},
-			{id = "close_grace", type = "track", val = 2, min = 0, max = 5000, step = 100, def = DEFAULT_CLOSE_GRACE},
-			{id = "sprint_mode", type = "list", val = 2, def = DEFAULT_SPRINT_MODE, content = {
-				{0, "sprint_cancel_queue"},
-				{1, "sprint_continue_queue"},
+			{id = "ma_unload", sh = true, gr = {
+				{id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_mags_autoload_tab_unload", size = {512, 50}, spacing = 20},
+				{id = "unload_all_enabled", type = "check", hint = "mags_autoload_unload_all_enabled", val = 1, def = DEFAULT_UNLOAD_ALL_ENABLED},
+				{id = "unload_all_key", type = "key_bind", hint = "mags_autoload_unload_all_key", val = 2, def = DEFAULT_UNLOAD_ALL_KEY},
 			}},
-			{id = "unload_all_enabled", type = "check", val = 1, def = DEFAULT_UNLOAD_ALL_ENABLED},
-			{id = "unload_all_key", type = "key_bind", val = 2, def = DEFAULT_UNLOAD_ALL_KEY},
-			{id = "language", type = "list", val = 2, def = DEFAULT_LANGUAGE, content = {
-				{0, "english"},
-				{1, "polish"},
+			{id = "ma_aml", sh = true, gr = {
+				{id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_mags_autoload_tab_aml", size = {512, 50}, spacing = 20},
+				{id = "continue_field", type = "check", hint = "mags_autoload_continue_field", val = 1, def = true},
+				{id = "field_enabled", type = "check", hint = "mags_autoload_field_enabled", val = 1, def = DEFAULT_FIELD_ENABLED},
+				{id = "field_modifier", type = "list", hint = "mags_autoload_field_modifier", val = 2, def = DEFAULT_FIELD_MODIFIER, content = {
+					{0, "field_mod_none"},
+					{1, "field_mod_alt"},
+					{2, "field_mod_ctrl"},
+					{3, "field_mod_shift"},
+					{4, "field_mod_custom"},
+				}},
+				{id = "field_modifier_key", type = "key_bind", hint = "mags_autoload_field_modifier_key", val = 2, def = DEFAULT_FIELD_MODIFIER_KEY},
+				{id = "close_grace", type = "track", hint = "mags_autoload_close_grace", val = 2, min = 0, max = 5000, step = 100, def = DEFAULT_CLOSE_GRACE},
+				{id = "sprint_mode", type = "list", hint = "mags_autoload_sprint_mode", val = 2, def = DEFAULT_SPRINT_MODE, content = {
+					{0, "sprint_cancel_queue"},
+					{1, "sprint_continue_queue"},
+				}},
 			}},
-			{id = "marked_mode", type = "list", val = 2, def = DEFAULT_MARKED_MODE, content = {
-				{0, "skip_conflict"},
-				{1, "mix_marked_ammo"},
-				{2, "replace_marked_ammo"},
+			{id = "ma_reports", sh = true, gr = {
+				{id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_mags_autoload_tab_reports", size = {512, 50}, spacing = 20},
+				{id = "language", type = "list", hint = "mags_autoload_language", val = 2, def = DEFAULT_LANGUAGE, content = {
+					{0, "english"},
+					{1, "polish"},
+				}},
+				{id = "show_report", type = "check", hint = "mags_autoload_show_report", val = 1, def = DEFAULT_SHOW_REPORT},
+				{id = "debug", type = "check", hint = "mags_autoload_debug", val = 1, def = DEFAULT_DEBUG},
 			}},
-			{id = "show_report", type = "check", val = 1, def = DEFAULT_SHOW_REPORT},
-			{id = "debug", type = "check", val = 1, def = DEFAULT_DEBUG},
 		}
 	}
 end

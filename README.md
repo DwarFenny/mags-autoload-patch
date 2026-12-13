@@ -31,7 +31,7 @@ Reloaded and, optionally, Animated Magazine Loading (AML).
 
 ### Settings and troubleshooting
 
-Options → MCM → Mags Autoload: keys, balancing, unloading, speed, sprint behavior.
+Options → MCM → Mags Autoload: Autoload, Balancing, Unloading, AML / Field mode, and Reports & diagnostics tabs.
 
 - **Queue stops after closing the inventory:** raise *Inventory-close grace period*.
 - **Weapon drawn and holstered between magazines while balancing:** set
@@ -72,7 +72,7 @@ Mags Reloaded i, opcjonalnie, z Animated Magazine Loading (AML).
 
 ### Ustawienia i rozwiązywanie problemów
 
-Options → MCM → Mags Autoload: klawisze, balansowanie, rozładowywanie, prędkość, sprint.
+Options → MCM → Mags Autoload: zakładki Autoładowanie, Równoważenie, Rozładowywanie, AML / tryb poza ekwipunkiem oraz Raporty i diagnostyka.
 
 - **Kolejka kończy się po zamknięciu ekwipunku:** zwiększ *Czas tolerancji po
   zamknięciu ekwipunku*.
