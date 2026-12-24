@@ -9,12 +9,18 @@ Reloaded and, optionally, Animated Magazine Loading (AML).
 
 - **Autoload** (default **B**): tops up incomplete Loadout magazines with the ammo
   already inside them, or the magazine mark.
+- **Refill active weapon magazine** (default **K**): ejects the magazine from the
+  equipped weapon, tops it up, then reloads it. This is a separate action; **B**
+  keeps its existing Loadout behavior. Immersive Ammo Check can optionally run
+  before the magazine is ejected. Empty unmarked magazines are skipped, and
+  marked-ammo conflicts follow the existing MCM setting.
 - **Balance** (off by default): evens out ammo across compatible Loadout
   magazines. Uses loose ammo first and unloads only the surplus.
 - **Unload** (off by default, default **C**): unloads magazines outside the Loadout.
 - **AML:** the queue keeps running after you close the inventory. Only you stop
   it: press fire, draw a weapon, jump or use an item. Taking damage does not.
   Pressing fire also draws your last weapon. Sprint behavior is configurable.
+  The sprint setting also applies to manual AML magazine loading and unloading.
 - **Without opening the inventory** (optional, needs AML, off by default): enable
   *Use without opening the inventory* in MCM, then hold **Alt** (or Ctrl, Shift,
   or any key you bind) with the Autoload / Balance / Unload key, or choose
@@ -57,6 +63,11 @@ Mags Reloaded i, opcjonalnie, z Animated Magazine Loading (AML).
 
 - **Autoload** (domyślnie **B**): doładowuje niepełne magazynki Loadoutu
   amunicją, która już w nich jest, lub zgodną z oznaczeniem magazynka.
+- **Doładowanie magazynka aktywnej broni** (domyślnie **K**): wyjmuje magazynek
+  z trzymanej broni, uzupełnia go i wkłada z powrotem. To osobna akcja —
+  **B** nadal działa bez zmian dla magazynków Loadoutu. Opcjonalnie przed
+  wyjęciem magazynka można uruchomić Immersive Ammo Check. Puste magazynki bez
+  oznaczenia są pomijane, a konflikty oznaczeń podlegają istniejącej opcji MCM.
 - **Balansowanie** (domyślnie wyłączone): wyrównuje amunicję w zgodnych
   magazynkach Loadoutu. Najpierw zużywa luźne naboje, wyciąga tylko nadwyżkę.
 - **Rozładowywanie** (domyślnie wyłączone, klawisz **C**): rozładowuje
@@ -64,7 +75,8 @@ Mags Reloaded i, opcjonalnie, z Animated Magazine Loading (AML).
 - **AML:** kolejka działa dalej po zamknięciu ekwipunku. Przerywasz ją tylko Ty:
   strzał, wyciągnięcie broni, skok lub użycie przedmiotu. Obrażenia jej nie
   przerywają. Strzał wyciąga też ostatnią broń. Zachowanie podczas sprintu
-  ustawisz w MCM.
+  ustawisz w MCM; ustawienie obejmuje również ręczne ładowanie i rozładowywanie
+  magazynków przez AML.
 - **Bez otwierania ekwipunku** (opcjonalnie, wymaga AML, domyślnie wyłączone):
   włącz w MCM *Używaj bez otwierania ekwipunku*, potem przytrzymaj **Alt** (albo
   Ctrl, Shift lub własny klawisz) razem z klawiszem Autoload / Balansowanie /

@@ -45,6 +45,24 @@
 	<string id="ui_mcm_mags_autoload_key_desc">
 		<text>Naci&#347;nij ten klawisz, aby uzupe&#322;ni&#263; niepe&#322;ne magazynki Loadoutu Mags Reloaded. Dzia&#322;a w ekwipunku; po w&#322;&#261;czeniu opcji &#8222;U&#380;ywaj bez otwierania ekwipunku&#8221; tak&#380;e poza nim. Oznaczone magazynki korzystaj&#261; z klasyfikatora FMJ/AP/HP/buck/slug; mo&#380;na te&#380; &#322;adowa&#263; puste oznaczone magazynki.</text>
 	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_key">
+		<text>Klawisz do&#322;adowania magazynka aktywnej broni</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_key_desc">
+		<text>Dzia&#322;a przy otwartym i zamkni&#281;tym ekwipunku: wyjmuje magazynek z aktywnej broni, uzupe&#322;nia go wed&#322;ug aktualnej amunicji lub oznaczenia, a nast&#281;pnie wk&#322;ada go z powrotem. To osobna funkcja, niezale&#380;na od zwyk&#322;ego klawisza auto&#322;adowania (B). Domy&#347;lnie: L.</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_immersive_check">
+		<text>U&#380;yj Immersive Ammo Check przed do&#322;adowaniem</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_immersive_check_desc">
+		<text>Po w&#322;&#261;czeniu i wykryciu Immersive Ammo Check wykonuje jego sprawdzenie amunicji przed wyj&#281;ciem magazynka. Je&#347;li dodatek nie jest dost&#281;pny, do&#322;adowanie b&#281;dzie kontynuowane bez sprawdzenia.</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_quick_insert">
+		<text>Szybkie wpi&#281;cie magazynka z klikiem (bez animacji prze&#322;adowania)</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_quick_insert_desc">
+		<text>Po w&#322;&#261;czeniu, po do&#322;adowaniu magazynka i wyci&#261;gni&#281;ciu broni, magazynek zostaje wpi&#281;ty bezpo&#347;rednio z d&#378;wi&#281;kiem klikni&#281;cia zamiast odgrywania pe&#322;nej animacji prze&#322;adowania broni (eliminuje drugie wyci&#261;ganie magazynka).</text>
+	</string>
 	<string id="ui_mcm_mags_autoload_speed">
 		<text>Mno&#380;nik pr&#281;dko&#347;ci auto&#322;adowania</text>
 	</string>

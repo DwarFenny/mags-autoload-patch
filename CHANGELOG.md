@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added a separate configurable key (default K) to refill and reload the active
+  weapon's magazine; the existing Autoload key (B) is unchanged. Optional
+  Immersive Ammo Check integration is available in MCM. Empty unmarked magazines
+  are skipped, and marked-ammo conflicts respect the existing MCM setting.
+- The sprint continuation setting now also applies to manual AML magazine unloading.
+
 ## v0.3.0-rc.1 (optional pre-release)
 
 - Refactored balancing and queue logic without intended gameplay changes.

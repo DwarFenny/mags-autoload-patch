@@ -15,6 +15,9 @@ printf("[mags_autoload] script file loaded (v0.3.0-rc.1, mags_autoload_mcm)")
 -- Konfiguracja przez MCM: Opcje -> MCM -> Mags Autoload
 -- Jesli MCM nie jest zaladowany, uzywane sa wartosci domyslne ponizej.
 local DEFAULT_KEY = DIK_keys.DIK_B
+local DEFAULT_WEAPON_REFILL_KEY = DIK_keys.DIK_L
+local DEFAULT_WEAPON_REFILL_IMMERSIVE_CHECK = false
+local DEFAULT_WEAPON_REFILL_QUICK_INSERT = false
 local DEFAULT_BALANCE_ENABLED = false
 local DEFAULT_BALANCE_KEY_MODE = 0
 local DEFAULT_BALANCE_KEY = DIK_keys.DIK_N
@@ -40,6 +43,9 @@ local get_aml_driver
 
 local MCM_TAB_BY_SETTING = {
 	key = "ma_autoload",
+	weapon_refill_key = "ma_autoload",
+	weapon_refill_immersive_check = "ma_autoload",
+	weapon_refill_quick_insert = "ma_autoload",
 	speed = "ma_autoload",
 	marked_mode = "ma_autoload",
 	balance_enabled = "ma_balance",
@@ -101,6 +107,9 @@ function on_mcm_load()
 			{id = "ma_autoload", sh = true, gr = {
 				{id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_mags_autoload_tab_autoload", size = {512, 50}, spacing = 20},
 				{id = "key", type = "key_bind", hint = "mags_autoload_key", val = 2, def = DEFAULT_KEY},
+				{id = "weapon_refill_key", type = "key_bind", hint = "mags_autoload_weapon_refill_key", val = 2, def = DEFAULT_WEAPON_REFILL_KEY},
+				{id = "weapon_refill_immersive_check", type = "check", hint = "mags_autoload_weapon_refill_immersive_check", val = 1, def = DEFAULT_WEAPON_REFILL_IMMERSIVE_CHECK},
+				{id = "weapon_refill_quick_insert", type = "check", hint = "mags_autoload_weapon_refill_quick_insert", val = 1, def = DEFAULT_WEAPON_REFILL_QUICK_INSERT},
 				{id = "speed", type = "track", hint = "mags_autoload_speed", val = 2, min = 0.25, max = 5.0, step = 0.05, def = DEFAULT_SPEED},
 				{id = "marked_mode", type = "list", hint = "mags_autoload_marked_mode", val = 2, def = DEFAULT_MARKED_MODE, content = {
 					{0, "skip_conflict"},
@@ -723,6 +732,59 @@ local function has_mark_conflict(target)
 	return false
 end
 
+local function select_weapon_refill_target(weapon, mag_data, boxes)
+	if not mag_data or not mag_data.section or mag_data.section == "no_mag" then
+		return nil, "no_magazine"
+	end
+
+	local mark = mag_data.mark
+	local compatible = magazine_binder.get_magazine_caliber(mag_data.section) or {}
+	local compatible_set = {}
+	for i = 1, #compatible do
+		compatible_set[compatible[i]] = true
+	end
+
+	local ammo_section
+	if mark then
+		if not (priler_ammo_classifier and priler_ammo_classifier.in_group) then
+			return nil, "marked_ammo_unavailable"
+		end
+		local best_count = 0
+		for i = 1, #compatible do
+			local section = compatible[i]
+			local count = count_boxes_for_section(boxes, section)
+			if count > best_count and priler_ammo_classifier.in_group(section, mark) then
+				ammo_section = section
+				best_count = count
+			end
+		end
+		if not ammo_section then
+			return nil, "marked_ammo_unavailable"
+		end
+		local marked_mode = tonumber(get_cfg("marked_mode", DEFAULT_MARKED_MODE)) or DEFAULT_MARKED_MODE
+		if marked_mode < 0 or marked_mode > 2 then marked_mode = DEFAULT_MARKED_MODE end
+		if marked_mode == 0 and has_mark_conflict({mag = weapon, mark = mark}) then
+			return nil, "mark_conflict"
+		end
+	else
+		if not mag_data.loaded or #mag_data.loaded == 0 then
+			return nil, "empty_unmarked"
+		end
+		ammo_section = pick_ammo_section(mag_data.loaded)
+		if not ammo_section or not compatible_set[ammo_section] then
+			return nil, "ammo_unavailable"
+		end
+		if count_boxes_for_section(boxes, ammo_section) <= 0 then
+			return nil, "ammo_unavailable"
+		end
+	end
+
+	return {
+		mark = mark,
+		ammo_section = ammo_section,
+	}, nil
+end
+
 local function apply_marked_ammo_mode(mags, mode, animated_replace)
 	local selected, skipped, replaced = {}, 0, false
 
@@ -812,6 +874,7 @@ local function loaded_round_count(mag)
 end
 
 local autoload_queue
+local weapon_refill_session
 local pending_autoload_start
 local original_balance_load_round
 local original_balance_unload_round
@@ -1073,7 +1136,13 @@ local function describe_queue_finish(interrupted, reason)
 end
 
 local function queue_finish_report(queue, state)
-	if queue.operation == "balance" then
+	if queue.is_weapon_refill then
+		return string.format(
+			localized("Mags Autoload: %s; refilled the current weapon magazine with %d rounds", "Mags Autoload: %s; doladowano aktualny magazynek broni o %d naboi"),
+			state,
+			queue.total
+		)
+	elseif queue.operation == "balance" then
 		return string.format(
 			localized("Mags Autoload: %s; changed %d magazines (unloaded %d, loaded %d rounds)", "Mags Autoload: %s; zmieniono %d magazynkow (wyladowano %d, zaladowano %d naboi)"),
 			state,
@@ -1149,6 +1218,17 @@ local function finish_autoload(interrupted, reason, clear_spinner)
 	autoload_queue = nil
 	account_active_queue_progress(queue)
 	stop_queue_resources(queue, interrupted, clear_spinner)
+	if queue.weapon_refill_session then
+		queue.weapon_refill_session.load_interrupted = interrupted
+		queue.weapon_refill_session.refilled_rounds = queue.total or 0
+		queue.weapon_refill_session.phase = interrupted and "restore" or "reload_weapon"
+		queue.weapon_refill_session.deadline = time_global()
+		queue.weapon_refill_session.reload_started = nil
+		if interrupted then
+			queue.weapon_refill_session.restore_deadline = time_global() + 3000
+		end
+		return
+	end
 	local state, warning = describe_queue_finish(interrupted, reason)
 	if warning then notify(warning) end
 	report(queue_finish_report(queue, state))
@@ -1156,6 +1236,7 @@ local function finish_autoload(interrupted, reason, clear_spinner)
 end
 
 local original_magload_interrupt
+local in_field_busy_hands_tick = false
 local function install_spinner_cancel_hook()
 	if original_magload_interrupt or not (magazines and magazines.do_interrupt_magload) then
 		return
@@ -1163,6 +1244,12 @@ local function install_spinner_cancel_hook()
 
 	original_magload_interrupt = magazines.do_interrupt_magload
 	magazines.do_interrupt_magload = function(...)
+		-- Mags Reloaded also routes manual AML load/unload sprint cancellation here.
+		if in_field_busy_hands_tick
+			and IsMoveState("mcSprint")
+			and tonumber(get_cfg("sprint_mode", DEFAULT_SPRINT_MODE)) == 1 then
+			return
+		end
 		if autoload_queue then
 			finish_autoload(true, "spinner_cancelled", true)
 		end
@@ -1185,7 +1272,7 @@ local function aml_fallback_message(reason)
 	return nil
 end
 
-local function begin_autoload(mags, boxes, delay, refresh_boxes, skipped, aml_driver, fallback_reason)
+local function begin_autoload(mags, boxes, delay, refresh_boxes, skipped, aml_driver, fallback_reason, silent)
 	autoload_queue = new_autoload_queue("autoload", {
 		mags = mags,
 		boxes = boxes,
@@ -1213,7 +1300,9 @@ local function begin_autoload(mags, boxes, delay, refresh_boxes, skipped, aml_dr
 			skipped
 		))
 	end
-	notify(message)
+	if not silent then
+		notify(message)
+	end
 	dbg("rozpoczeto ladowanie %s magazynkow po kolei", #mags)
 end
 
@@ -1227,6 +1316,474 @@ local function find_ammo_box(boxes, ammo_section)
 		end
 	end
 	return nil
+end
+
+local function weapon_refill_message(reason)
+	if reason == "no_weapon" then
+		return localized("Mags Autoload: equip a compatible weapon first", "Mags Autoload: najpierw wyciagnij kompatybilna bron")
+	elseif reason == "no_magazine" then
+		return localized("Mags Autoload: the active weapon has no magazine", "Mags Autoload: aktywna bron nie ma magazynka")
+	elseif reason == "api_unavailable" then
+		return localized("Mags Autoload: Mags Reloaded magazine API is unavailable", "Mags Autoload: API magazynkow Mags Reloaded jest niedostepne")
+	elseif reason == "full" then
+		return localized("Mags Autoload: the active weapon magazine is already full", "Mags Autoload: magazynek aktywnej broni jest juz pelny")
+	elseif reason == "empty_unmarked" then
+		return localized("Mags Autoload: empty unmarked magazines are skipped", "Mags Autoload: puste nieoznaczone magazynki sa pomijane")
+	elseif reason == "mark_conflict" then
+		return localized("Mags Autoload: magazine skipped because its mark conflicts with loaded ammo", "Mags Autoload: pominieto magazynek, bo oznaczenie nie pasuje do zaladowanej amunicji")
+	elseif reason == "marked_ammo_unavailable" then
+		return localized("Mags Autoload: no available ammo matches the magazine mark", "Mags Autoload: brak dostepnej amunicji zgodnej z oznaczeniem magazynka")
+	elseif reason == "ammo_unavailable" then
+		return localized("Mags Autoload: no compatible ammo is available", "Mags Autoload: brak dostepnej odpowiedniej amunicji")
+	elseif reason == "busy" then
+		return localized("Mags Autoload: hands are busy", "Mags Autoload: rece zajete")
+	elseif reason == "cancelled" then
+		return localized("Mags Autoload: magazine refill cancelled; the magazine was returned if possible", "Mags Autoload: anulowano doladowanie; magazynek zwrocono, jesli bylo to mozliwe")
+	elseif reason == "reload_failed" then
+		return localized("Mags Autoload: magazine was refilled but could not be reloaded; it remains in inventory", "Mags Autoload: magazynek doladowano, ale nie udalo sie zaladowac go do broni; pozostaje w ekwipunku")
+	end
+	return nil
+end
+
+local function finish_weapon_refill(session, message)
+	if weapon_refill_session ~= session then return end
+	weapon_refill_session = nil
+	if message then notify(message) end
+end
+
+local function prepare_weapon_refill_target(session)
+	local weapon = level.object_by_id(session.weapon_id)
+	local mag_data = weapon and magazine_binder.get_data(session.weapon_id)
+	if not weapon or not mag_data or not mag_data.loaded or not mag_data.section or mag_data.section == "no_mag" then
+		finish_weapon_refill(session, weapon_refill_message("no_magazine"))
+		return false
+	end
+	local capacity = SYS_GetParam(2, mag_data.section, "max_mag_size") or 0
+	if #mag_data.loaded >= capacity then
+		finish_weapon_refill(session, weapon_refill_message("full"))
+		return false
+	end
+	local boxes = collect_ammo_boxes()
+	local target, reason = select_weapon_refill_target(weapon, mag_data, boxes)
+	if not target then
+		finish_weapon_refill(session, weapon_refill_message(reason))
+		return false
+	end
+	session.target = target
+	session.phase = "eject"
+	session.phase_at = time_global()
+	session.deadline = time_global() + 5000
+	return true
+end
+
+local function restore_weapon_refill_magazine(session)
+	local weapon = level.object_by_id(session.weapon_id)
+	local mag = session.magazine_id and level.object_by_id(session.magazine_id)
+	if not weapon then
+		finish_weapon_refill(session, weapon_refill_message("cancelled"))
+		return true
+	end
+	if not mag then
+		if magazines.action_in_progress and magazines.action_in_progress() then
+			magazines.do_interrupt_reload()
+		end
+		if weapon:get_state() ~= 0 then weapon:switch_state(2) end
+		finish_weapon_refill(session, weapon_refill_message("cancelled"))
+		return true
+	end
+	if magazines.action_in_progress and magazines.action_in_progress() then
+		if magazines.do_interrupt_reload then magazines.do_interrupt_reload() end
+		if session.restore_deadline and time_global() >= session.restore_deadline then
+			finish_weapon_refill(session, weapon_refill_message("reload_failed"))
+			return true
+		end
+		return false
+	end
+
+	local weapon_data = magazine_binder.get_data(session.weapon_id)
+	if weapon_data and weapon_data.section ~= "no_mag" then
+		finish_weapon_refill(session)
+		return true
+	end
+
+	if magazines.load_weapon then
+		magazines.load_weapon(weapon, mag)
+		weapon_data = magazine_binder.get_data(session.weapon_id)
+		if weapon_data and weapon_data.section ~= "no_mag" then
+			finish_weapon_refill(session, weapon_refill_message("cancelled"))
+			return true
+		end
+	end
+
+	if time_global() >= session.restore_deadline then
+		finish_weapon_refill(session, weapon_refill_message("reload_failed"))
+		return true
+	end
+	return false
+end
+
+local function process_weapon_refill_session()
+	local session = weapon_refill_session
+	if not session then return end
+	local now = time_global()
+
+	if not inventory_open()
+		and IsMoveState("mcSprint")
+		and tonumber(get_cfg("sprint_mode", DEFAULT_SPRINT_MODE)) ~= 1
+		and session.phase ~= "restore"
+		and session.phase ~= "reload_weapon"
+		and session.phase ~= "wait_reload"
+		and session.phase ~= "reload_fallback"
+	then
+		if autoload_queue and autoload_queue.weapon_refill_session == session then
+			finish_autoload(true, "sprint", true)
+		elseif session.phase == "checking" or session.phase == "start_eject" then
+			finish_weapon_refill(session, weapon_refill_message("cancelled"))
+		else
+			session.phase = "restore"
+			session.restore_deadline = now + 3000
+		end
+		return
+	end
+
+	if session.phase == "checking" then
+		local active, ends_at = false, 0
+		local ok, check_active, check_ends_at = pcall(function()
+			return ammo_check_mcm.is_check_animating and ammo_check_mcm.is_check_animating(),
+				ammo_check_mcm.check_anim_ends_at and ammo_check_mcm.check_anim_ends_at() or 0
+		end)
+		if ok then
+			active = check_active and true or false
+			ends_at = tonumber(check_ends_at) or 0
+		else
+			dbg("Immersive Ammo Check status failed: %s", tostring(check_active))
+		end
+		local started_at = session.check_started_at or now
+		local min_info_at = started_at + 1100
+		local switch_at = started_at + 1600
+		if ends_at > 0 then
+			switch_at = math.max(min_info_at, math.min(switch_at, ends_at - 700))
+		elseif not active then
+			switch_at = min_info_at
+		end
+		if now < session.deadline and now < switch_at then return end
+		session.from_immersive_check = true
+		prepare_weapon_refill_target(session)
+		return
+	end
+
+	if session.phase == "start_eject" then
+		local weapon = level.object_by_id(session.weapon_id)
+		if not weapon then
+			finish_weapon_refill(session, weapon_refill_message("cancelled"))
+			return
+		end
+		weapon:switch_state(7)
+		magazines.action_start_reload()
+		session.phase = "eject"
+		session.phase_at = now + 150
+		session.deadline = now + 5000
+		return
+	end
+
+	if session.phase == "eject" and now >= session.phase_at then
+		local weapon = level.object_by_id(session.weapon_id)
+		if not weapon then
+			finish_weapon_refill(session, weapon_refill_message("cancelled"))
+			return
+		end
+		local magazine_id = magazines.eject_magazine(weapon)
+		if magazine_id then
+			session.magazine_id = magazine_id
+			session.phase = "wait_eject"
+			session.deadline = now + 5000
+		else
+			session.phase = "restore"
+			session.restore_deadline = now + 3000
+		end
+		return
+	end
+
+	if session.phase == "wait_eject" then
+		local weapon = level.object_by_id(session.weapon_id)
+		local mag = session.magazine_id and level.object_by_id(session.magazine_id)
+		local weapon_data = magazine_binder.get_data(session.weapon_id)
+		local mag_data = mag and magazine_binder.get_data(session.magazine_id)
+		if weapon and mag and mag_data and weapon_data and weapon_data.section == "no_mag" then
+			magazines.do_interrupt_reload()
+			local actor = db.actor
+			if actor and actor:active_item() and actor:active_item():id() == session.weapon_id then
+				actor:activate_slot(0)
+			end
+			session.phase = "holster"
+			session.deadline = now + 3000
+		elseif now >= session.deadline then
+			session.phase = "restore"
+			session.restore_deadline = now + 3000
+		end
+		return
+	end
+
+	if session.phase == "holster" then
+		local actor = db.actor
+		local weapon = level.object_by_id(session.weapon_id)
+		local mag = session.magazine_id and level.object_by_id(session.magazine_id)
+		if not actor or not weapon or not mag then
+			session.phase = "restore"
+			session.restore_deadline = now + 3000
+			return
+		end
+		if actor:active_slot() ~= 0 then
+			if now >= session.deadline then
+				session.phase = "restore"
+				session.restore_deadline = now + 3000
+			end
+			return
+		end
+
+		local mag_data = magazine_binder.get_data(session.magazine_id)
+		local target = mag_data and {
+			mag = mag,
+			mark = session.target.mark,
+			ammo_section = session.target.ammo_section,
+		}
+		if not target then
+			session.phase = "restore"
+			session.restore_deadline = now + 3000
+			return
+		end
+
+		local boxes = collect_ammo_boxes()
+		local mode = tonumber(get_cfg("marked_mode", DEFAULT_MARKED_MODE)) or DEFAULT_MARKED_MODE
+		if mode < 0 or mode > 2 then mode = DEFAULT_MARKED_MODE end
+		local selected, _, replaced = apply_marked_ammo_mode({target}, mode, false)
+		if #selected == 0 then
+			session.phase = "restore"
+			session.restore_deadline = now + 3000
+			return
+		end
+		if replaced then magazines.inventory_refresh(2) end
+		local delay = get_mag_load_delay(mag)
+		if not delay or not find_ammo_box(boxes, target.ammo_section) then
+			session.phase = "restore"
+			session.restore_deadline = now + 3000
+			return
+		end
+		local aml_driver, fallback_reason = get_aml_driver()
+		begin_autoload({target}, boxes, delay, replaced and not aml_driver, 0, aml_driver, fallback_reason, true)
+		autoload_queue.is_weapon_refill = true
+		autoload_queue.weapon_refill_session = session
+		session.phase = "loading"
+		return
+	end
+
+	if session.phase == "loading" then
+		return
+	end
+
+	if session.phase == "restore" then
+		restore_weapon_refill_magazine(session)
+		return
+	end
+
+	if session.phase == "reload_weapon" then
+		local actor = db.actor
+		local weapon = level.object_by_id(session.weapon_id)
+		local mag = session.magazine_id and level.object_by_id(session.magazine_id)
+		if not actor or not weapon or not mag then
+			finish_weapon_refill(session, weapon_refill_message("reload_failed"))
+			return
+		end
+		if session.load_interrupted then
+			session.phase = "restore"
+			session.restore_deadline = now + 3000
+			return
+		end
+
+		local aml_driver = get_aml_driver()
+		if (magazines.action_in_progress and magazines.action_in_progress())
+			or (aml_driver and aml_driver.is_animating and aml_driver.is_animating())
+		then
+			return
+		end
+
+		local active = actor:active_item()
+		if not active or active:id() ~= session.weapon_id then
+			if not session.draw_requested then
+				session.draw_requested = true
+				session.deadline = now + 400
+				session.draw_deadline = now + 4000
+				actor:activate_slot(session.slot)
+				return
+			end
+			if now >= (session.draw_deadline or (now + 1)) then
+				session.phase = "reload_fallback"
+				return
+			end
+			if now >= session.deadline then
+				session.activate_tries = (session.activate_tries or 0) + 1
+				if session.activate_tries > 6 then
+					session.phase = "reload_fallback"
+				else
+					actor:activate_slot(session.slot)
+					session.deadline = now + 400
+				end
+			end
+			return
+		end
+
+		local weapon_data = magazine_binder.get_data(session.weapon_id)
+		if weapon_data and weapon_data.section ~= "no_mag" then
+			local added = session.refilled_rounds or 0
+			finish_weapon_refill(session, string.format(
+				localized("Mags Autoload: refilled weapon magazine (+%d rounds)", "Mags Autoload: doladowano magazynek broni (+%d naboi)"),
+				added
+			))
+			return
+		end
+
+		if not session.reload_started then
+			if weapon:get_state() ~= 0 then
+				if now < (session.draw_deadline or (now + 4000)) then return end
+				session.phase = "reload_fallback"
+				return
+			end
+			if cfg_enabled("weapon_refill_quick_insert", DEFAULT_WEAPON_REFILL_QUICK_INSERT) and magazines.load_weapon then
+				magazines.load_weapon(weapon, mag)
+				if utils_obj and utils_obj.play_sound then
+					utils_obj.play_sound("handgun_unjam")
+				end
+				weapon_data = magazine_binder.get_data(session.weapon_id)
+				if weapon_data and weapon_data.section ~= "no_mag" then
+					local added = session.refilled_rounds or 0
+					finish_weapon_refill(session, string.format(
+						localized("Mags Autoload: refilled weapon magazine (+%d rounds)", "Mags Autoload: doladowano magazynek broni (+%d naboi)"),
+						added
+					))
+				else
+					finish_weapon_refill(session, weapon_refill_message("reload_failed"))
+				end
+				return
+			end
+			if magazines.on_item_drag_dropped and EDDListType then
+				magazines.on_item_drag_dropped(
+					mag,
+					weapon,
+					EDDListType.iActorBag,
+					EDDListType.iActorSlot
+				)
+				session.reload_started = true
+				session.phase = "wait_reload"
+				session.deadline = now + 10000
+			else
+				session.phase = "reload_fallback"
+			end
+		end
+		return
+	end
+
+	if session.phase == "wait_reload" then
+		local weapon = level.object_by_id(session.weapon_id)
+		local weapon_data = weapon and magazine_binder.get_data(session.weapon_id)
+		if weapon_data and weapon_data.section ~= "no_mag" then
+			local added = session.refilled_rounds or 0
+			finish_weapon_refill(session, string.format(
+				localized("Mags Autoload: refilled weapon magazine (+%d rounds)", "Mags Autoload: doladowano magazynek broni (+%d naboi)"),
+				added
+			))
+		elseif now >= session.deadline then
+			magazines.do_interrupt_reload()
+			session.phase = "reload_fallback"
+		end
+		return
+	end
+
+	if session.phase == "reload_fallback" then
+		local weapon = level.object_by_id(session.weapon_id)
+		local mag = session.magazine_id and level.object_by_id(session.magazine_id)
+		if not weapon or not mag or not magazines.load_weapon then
+			finish_weapon_refill(session, weapon_refill_message("reload_failed"))
+			return
+		end
+		if magazines.action_in_progress and magazines.action_in_progress() then return end
+		magazines.load_weapon(weapon, mag)
+		local weapon_data = magazine_binder.get_data(session.weapon_id)
+		if weapon_data and weapon_data.section ~= "no_mag" then
+			local added = session.refilled_rounds or 0
+			finish_weapon_refill(session, string.format(
+				localized("Mags Autoload: refilled weapon magazine (+%d rounds)", "Mags Autoload: doladowano magazynek broni (+%d naboi)"),
+				added
+			))
+		else
+			finish_weapon_refill(session, weapon_refill_message("reload_failed"))
+		end
+	end
+end
+
+local function start_weapon_refill()
+	if weapon_refill_session then return end
+	if not inventory_open()
+		and IsMoveState("mcSprint")
+		and tonumber(get_cfg("sprint_mode", DEFAULT_SPRINT_MODE)) ~= 1
+	then
+		return
+	end
+	if autoload_queue or pending_autoload_start then
+		notify(weapon_refill_message("busy"))
+		return
+	end
+	local actor = db.actor
+	local weapon = actor and actor:active_item()
+	if not weapon or not IsWeapon(weapon) or not magazine_binder
+		or not magazine_binder.is_supported_weapon or not magazine_binder.is_supported_weapon(weapon)
+	then
+		notify(weapon_refill_message("no_weapon"))
+		return
+	end
+	if not magazines.eject_magazine or not magazines.load_weapon
+		or not magazines.action_start_reload or not magazines.do_interrupt_reload
+	then
+		notify(weapon_refill_message("api_unavailable"))
+		return
+	end
+	local weapon_id = weapon:id()
+	local mag_data = magazine_binder.get_data(weapon_id)
+	if not mag_data or not mag_data.loaded or not mag_data.section or mag_data.section == "no_mag" then
+		notify(weapon_refill_message("no_magazine"))
+		return
+	end
+	if magazines.action_in_progress and magazines.action_in_progress() then
+		notify(weapon_refill_message("busy"))
+		return
+	end
+
+	local slot = actor:active_slot()
+	local session = {
+		weapon_id = weapon_id,
+		slot = slot,
+		phase = "start_eject",
+		deadline = time_global() + 3000,
+	}
+	weapon_refill_session = session
+	if cfg_enabled("weapon_refill_immersive_check", DEFAULT_WEAPON_REFILL_IMMERSIVE_CHECK) then
+		if ammo_check_mcm and ammo_check_mcm.check_Ammo then
+			local ok, err = pcall(ammo_check_mcm.check_Ammo)
+			if ok then
+				session.phase = "checking"
+				session.check_started_at = time_global()
+				session.deadline = session.check_started_at + 15000
+			else
+				dbg("Immersive Ammo Check failed: %s", tostring(err))
+				notify(localized("Mags Autoload: Immersive Ammo Check failed; continuing without it", "Mags Autoload: Immersive Ammo Check nie zadzialal; kontynuuje bez niego"))
+				prepare_weapon_refill_target(session)
+			end
+		else
+			notify(localized("Mags Autoload: Immersive Ammo Check not found; continuing without it", "Mags Autoload: nie znaleziono Immersive Ammo Check; kontynuuje bez niego"))
+			prepare_weapon_refill_target(session)
+		end
+	else
+		prepare_weapon_refill_target(session)
+	end
 end
 
 local function start_next_aml_magazine(queue)
@@ -1876,6 +2433,10 @@ local function handle_operation_start_conflict()
 		finish_autoload(true, "key_cancelled", true)
 		return true
 	end
+	if weapon_refill_session then
+		notify(weapon_refill_message("busy"))
+		return true
+	end
 	if pending_autoload_start then
 		pending_autoload_start = nil
 		report(localized("Mags Autoload: cancelled by key", "Mags Autoload: przerwano klawiszem"))
@@ -2037,7 +2598,7 @@ local function process_standard_autoload_queue(queue)
 end
 
 local function process_active_autoload_queue(queue)
-	if not inventory_open() and not queue_can_continue_in_field(queue) then
+	if not queue.is_weapon_refill and not inventory_open() and not queue_can_continue_in_field(queue) then
 		finish_autoload(true, "closed", true)
 		return
 	end
@@ -2078,11 +2639,16 @@ local function process_autoload()
 	process_pending_autoload_start()
 	local queue = autoload_queue
 	if queue then process_active_autoload_queue(queue) end
+	process_weapon_refill_session()
 end
 
 function autoload_all()
 	if autoload_queue then
 		finish_autoload(true, "key_cancelled", true)
+		return
+	end
+	if weapon_refill_session then
+		notify(weapon_refill_message("busy"))
 		return
 	end
 	if pending_autoload_start then
@@ -2132,6 +2698,11 @@ local function bound_key()
 	return tonumber(get_cfg("key", DEFAULT_KEY)) or DEFAULT_KEY
 end
 
+local function weapon_refill_key()
+	local key = tonumber(get_cfg("weapon_refill_key", DEFAULT_WEAPON_REFILL_KEY)) or DEFAULT_WEAPON_REFILL_KEY
+	return key > 0 and key or 0
+end
+
 local function balance_key()
 	return tonumber(get_cfg("balance_key", DEFAULT_BALANCE_KEY)) or DEFAULT_BALANCE_KEY
 end
@@ -2147,6 +2718,10 @@ end
 local function trigger_operation(key)
 	if cfg_enabled("unload_all_enabled", DEFAULT_UNLOAD_ALL_ENABLED) and key == unload_all_key() then
 		return "unload_all"
+	end
+	local refill_key = weapon_refill_key()
+	if refill_key > 0 and key == refill_key then
+		return "weapon_refill"
 	end
 	if cfg_enabled("balance_enabled", DEFAULT_BALANCE_ENABLED) then
 		if balance_uses_separate_key() and key == balance_key() then
@@ -2233,6 +2808,22 @@ local function try_trigger(source, key)
 	local mode = actor_menu and actor_menu.get_last_mode and actor_menu.get_last_mode()
 	dbg("klawisz %s (akcja: %s, zrodlo: %s), tryb menu = %s", tostring(key), tostring(operation), source, tostring(mode))
 	if not operation then return nil end
+	if operation == "weapon_refill" then
+		if not inventory_open() and level and level.main_input_receiver and level.main_input_receiver() then
+			return nil
+		end
+		if handled_keys[key] then return "weapon_refill" end
+		handled_keys[key] = true
+		local now = time_global()
+		if last_trigger and now - last_trigger < 150 then
+			handled_keys[key] = nil
+			return "weapon_refill"
+		end
+		last_trigger = now
+		start_weapon_refill()
+		if not weapon_refill_session then handled_keys[key] = nil end
+		return "weapon_refill"
+	end
 	if not inventory_open() then
 		return try_field_trigger(operation)
 	end
@@ -2266,6 +2857,7 @@ local INTERRUPT_BINDING_NAMES = {
 
 -- Przycisk strzalu tez przerywa; wtedy dodatkowo wyciagamy ostatnia bron
 local FIRE_BINDING_NAMES = { "kWPN_FIRE" }
+local REFILL_RELOAD_BINDING_NAMES = { "kWPN_RELOAD" }
 -- Klawisze wyboru broni: gdy gracz sam wybiera bron, nie dociagamy "ostatniej"
 local WEAPON_SELECT_NAMES = {
 	"kWPN_1", "kWPN_2", "kWPN_3", "kWPN_4", "kWPN_5", "kWPN_6", "kWPN_NEXT", "kWPN_PREV",
@@ -2325,9 +2917,23 @@ end
 
 function on_before_key_press(key, bind, dis, flags)
 	local queue = autoload_queue
+	local refill = weapon_refill_session
 	if queue and get_cfg("debug", DEFAULT_DEBUG) then
 		dbg("klawisz podczas kolejki: key=%s bind=%s tryb=%s", tostring(key), tostring(bind),
 			inventory_open() and "inv" or "field")
+	end
+	if refill and not inventory_open()
+		and (is_bind_in(FIRE_BINDING_NAMES, bind)
+			or is_bind_in(INTERRUPT_BINDING_NAMES, bind)
+			or is_bind_in(REFILL_RELOAD_BINDING_NAMES, bind))
+	then
+		pending_weapon_restore = nil
+		if queue and queue.weapon_refill_session == refill then
+			finish_autoload(true, "player_action", true)
+		else
+			refill.phase = "restore"
+			refill.restore_deadline = time_global() + 3000
+		end
 	end
 	if pending_weapon_restore and is_bind_in(WEAPON_SELECT_NAMES, bind) then
 		pending_weapon_restore = nil   -- gracz sam wybral bron (takze tuz po strzale)
@@ -2345,13 +2951,19 @@ function on_before_key_press(key, bind, dis, flags)
 	if trigger_operation(key) then
 		local consumed = try_trigger("on_before_key_press", key)
 		-- klawisz uzyty do startu w terenie nie powinien robic nic w grze (np. kucac)
-		if consumed == "field" and type(dis) == "table" then dis.ret = true end
+		if (consumed == "field" or consumed == "weapon_refill") and type(dis) == "table" then dis.ret = true end
 	end
 end
 
 -- zuzycie przedmiotu (medykament, jedzenie, picie...) przerywa kolejke
 function on_item_use(obj)
-	if not autoload_queue then return end
+	if not autoload_queue then
+		if weapon_refill_session then
+			weapon_refill_session.phase = "restore"
+			weapon_refill_session.restore_deadline = time_global() + 3000
+		end
+		return
+	end
 	if obj then
 		local ok, ignore = pcall(function()
 			return magazine_binder.is_magazine(obj) or IsAmmo(obj)
@@ -2362,10 +2974,21 @@ function on_item_use(obj)
 end
 
 local original_field_busy_hands_tick
+local function call_field_busy_hands_tick(...)
+	local was_inside = in_field_busy_hands_tick
+	in_field_busy_hands_tick = true
+	local ok, result = pcall(original_field_busy_hands_tick, ...)
+	in_field_busy_hands_tick = was_inside
+	if not ok then
+		error(result, 0)
+	end
+	return result
+end
+
 local function field_busy_hands_tick(...)
 	local queue = autoload_queue
 	if not queue_uses_aml_field_loading(queue) then
-		return original_field_busy_hands_tick(...)
+		return call_field_busy_hands_tick(...)
 	end
 
 	if IsMoveState("mcSprint") and tonumber(get_cfg("sprint_mode", DEFAULT_SPRINT_MODE)) == 1 then
@@ -2373,7 +2996,7 @@ local function field_busy_hands_tick(...)
 	end
 
 	local was_active = magazines.action_in_progress and magazines.action_in_progress()
-	local result = original_field_busy_hands_tick(...)
+	local result = call_field_busy_hands_tick(...)
 	if autoload_queue == queue and was_active
 		and magazines.action_in_progress and not magazines.action_in_progress()
 	then
@@ -2434,6 +3057,8 @@ local function poll_input_keys()
 	end
 
 	local keys = {bound_key()}
+	local refill_key = weapon_refill_key()
+	if refill_key > 0 then keys[#keys + 1] = refill_key end
 	if cfg_enabled("balance_enabled", DEFAULT_BALANCE_ENABLED) and balance_uses_separate_key() then
 		keys[#keys + 1] = balance_key()
 	end
@@ -2475,7 +3100,7 @@ function on_update()
 	else
 		trace_last = nil
 	end
-	if not autoload_queue and not pending_autoload_start and not inventory_open() then
+	if not autoload_queue and not pending_autoload_start and not weapon_refill_session and not inventory_open() then
 		return
 	end
 	install_field_queue_hooks()
@@ -2486,6 +3111,7 @@ end
 function on_game_start()
 	printf("[mags_autoload] on_game_start, callbacks registered")
 	autoload_queue = nil
+	weapon_refill_session = nil
 	pending_autoload_start = nil
 	last_active_slot = nil
 	pending_weapon_restore = nil
@@ -2503,6 +3129,7 @@ if MAGS_AUTOLOAD_TEST == true then
 	MAGS_AUTOLOAD_TEST_API = {
 		autoload_all = autoload_all,
 		balance_planner = balance_planner,
+		select_weapon_refill_target = select_weapon_refill_target,
 		on_key_press = on_key_press,
 		on_update = on_update,
 		queue_active = function() return autoload_queue ~= nil end,

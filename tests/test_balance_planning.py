@@ -19,12 +19,14 @@ class BalancePlanningTests(unittest.TestCase):
         cls.lua.execute(
             """
             DIK_keys = {
-                DIK_B = 48, DIK_N = 49, DIK_C = 50,
+                DIK_B = 48, DIK_N = 49, DIK_C = 50, DIK_K = 37,
                 DIK_LMENU = 56, DIK_LCONTROL = 29, DIK_LSHIFT = 42,
                 DIK_RMENU = 184, DIK_RCONTROL = 157, DIK_RSHIFT = 54
             }
             printf = function() end
             MAGS_AUTOLOAD_TEST = true
+            weapon_data = {}
+            refill_marked_mode = 0
             stack = {
                 peek = function(items) return items[#items] end
             }
@@ -46,6 +48,25 @@ class BalancePlanningTests(unittest.TestCase):
             priler_ammo_classifier = {
                 in_group = function(section, mark) return section == mark end
             }
+            magazine_binder = {
+                get_data = function(id) return weapon_data[id] end,
+                get_magazine_caliber = function(weapon) return weapon.compatible end
+            }
+            mag_marks = { get_mark = function() return nil end }
+            ui_mcm = {
+                get = function(path)
+                    if path == "mags_autoload/ma_autoload/marked_mode" then
+                        return refill_marked_mode
+                    end
+                end
+            }
+            function make_refill_weapon(id, data, compatible)
+                local weapon = { value = id, compatible = compatible }
+                function weapon:id() return self.value end
+                weapon_data[id] = data
+                return weapon
+            end
+
             function make_mag(id, capacity, rounds)
                 local mag = { value = id }
                 function mag:id() return self.value end
@@ -269,6 +290,70 @@ class BalancePlanningTests(unittest.TestCase):
         self.assertEqual(len(selected), 1)
         self.assertEqual(groups[1]["sections"][1], "fmj")
 
+    def test_refill_selects_marked_ammo_for_an_empty_marked_magazine(self):
+        weapon = self.lua.globals().make_refill_weapon(
+            10,
+            self.lua.table_from({"section": "test_mag", "loaded": self.lua.table(), "mark": "fmj"}),
+            self.lua.table_from(["ap", "fmj"]),
+        )
+        boxes = self.lua.table_from(
+            {"fmj": self.lua.table_from([self.lua.globals().make_box(2)]),
+             "ap": self.lua.table_from([self.lua.globals().make_box(20)])}
+        )
+
+        target, reason = self.api.select_weapon_refill_target(
+            weapon, self.lua.globals().weapon_data[10], boxes
+        )
+
+        self.assertIsNone(reason)
+        self.assertEqual(target["ammo_section"], "fmj")
+
+    def test_refill_skips_empty_unmarked_magazines(self):
+        weapon = self.lua.globals().make_refill_weapon(
+            11,
+            self.lua.table_from({"section": "test_mag", "loaded": self.lua.table()}),
+            self.lua.table_from(["fmj"]),
+        )
+        boxes = self.lua.table_from(
+            {"fmj": self.lua.table_from([self.lua.globals().make_box(2)])}
+        )
+
+        target, reason = self.api.select_weapon_refill_target(
+            weapon, self.lua.globals().weapon_data[11], boxes
+        )
+
+        self.assertIsNone(target)
+        self.assertEqual(reason, "empty_unmarked")
+
+    def test_refill_respects_mark_conflict_setting(self):
+        weapon = self.lua.globals().make_refill_weapon(
+            12,
+            self.lua.table_from(
+                {
+                    "section": "test_mag",
+                    "loaded": self.lua.table_from(["ap"]),
+                    "mark": "fmj",
+                }
+            ),
+            self.lua.table_from(["ap", "fmj"]),
+        )
+        boxes = self.lua.table_from(
+            {"fmj": self.lua.table_from([self.lua.globals().make_box(2)])}
+        )
+
+        target, reason = self.api.select_weapon_refill_target(
+            weapon, self.lua.globals().weapon_data[12], boxes
+        )
+        self.assertIsNone(target)
+        self.assertEqual(reason, "mark_conflict")
+
+        self.lua.globals().refill_marked_mode = 1
+        target, reason = self.api.select_weapon_refill_target(
+            weapon, self.lua.globals().weapon_data[12], boxes
+        )
+        self.assertIsNone(reason)
+        self.assertEqual(target["ammo_section"], "fmj")
+
 
 class AutoloadQueueTests(unittest.TestCase):
     def setUp(self):
@@ -276,7 +361,7 @@ class AutoloadQueueTests(unittest.TestCase):
         self.lua.execute(
             """
             DIK_keys = {
-                DIK_B = 48, DIK_N = 49, DIK_C = 50,
+                DIK_B = 48, DIK_N = 49, DIK_C = 50, DIK_K = 37,
                 DIK_LMENU = 56, DIK_LCONTROL = 29, DIK_LSHIFT = 42,
                 DIK_RMENU = 184, DIK_RCONTROL = 157, DIK_RSHIFT = 54
             }
@@ -299,9 +384,11 @@ class AutoloadQueueTests(unittest.TestCase):
             function alife_object(id) return { value = id } end
             function alife_release(item) released_objects[item.value] = true end
             function IsAmmo(item) return item.kind == "ammo" end
+            function IsWeapon(item) return item.kind == "weapon" end
             function SYS_GetParam(_, section, name)
                 if name == "max_mag_size" then return capacities[section] end
             end
+            EDDListType = { iActorBag = 1, iActorSlot = 2 }
 
             stack = {
                 peek = function(items) return items[#items] end,
@@ -322,7 +409,8 @@ class AutoloadQueueTests(unittest.TestCase):
                     return item and item.data
                 end,
                 set_data = function(id, data) items_by_id[id].data = data end,
-                get_magazine_caliber = function() return { "fmj" } end
+                get_magazine_caliber = function() return { "fmj" } end,
+                is_supported_weapon = function(item) return item.kind == "weapon" end
             }
             db = {
                 actor = {
@@ -388,6 +476,158 @@ class AutoloadQueueTests(unittest.TestCase):
         self.assertEqual(len(mag["data"]["loaded"]), 3)
         self.assertTrue(self.lua.globals().released_objects[ammo["value"]])
         self.assertFalse(self.api.queue_active())
+
+    def test_refill_key_ejects_tops_up_and_reloads_the_active_weapon_magazine(self):
+        self.lua.execute(
+            """
+            local weapon = {
+                kind = "weapon",
+                value = 10,
+                weapon_section = "test_weapon",
+                state = 0
+            }
+            function weapon:id() return self.value end
+            function weapon:section() return self.weapon_section end
+            function weapon:get_state() return self.state end
+            function weapon:switch_state(value) self.state = value end
+            active_weapon = weapon
+            items_by_id[10] = weapon
+            weapon.data = {
+                section = "test_mag",
+                loaded = { "fmj" },
+                is_weapon = true
+            }
+            active_slot = 4
+            db.actor.active_item = function() return active_weapon end
+            db.actor.active_slot = function() return active_slot end
+            db.actor.activate_slot = function(self, slot)
+                active_slot = slot
+                active_weapon = slot == 4 and weapon or nil
+                if active_weapon then weapon.state = 0 end
+            end
+            magazines.action_start_reload = function() magazine_action_active = true end
+            magazines.do_interrupt_reload = function() magazine_action_active = false end
+            magazines.action_in_progress = function() return magazine_action_active or false end
+            magazines.eject_magazine = function(current_weapon)
+                local old_data = current_weapon.data
+                old_data.is_weapon = false
+                local magazine = {
+                    kind = "mag",
+                    value = 11,
+                    magazine_section = old_data.section,
+                    data = old_data
+                }
+                function magazine:id() return self.value end
+                function magazine:section() return self.magazine_section end
+                items_by_id[11] = magazine
+                inventory[#inventory + 1] = magazine
+                current_weapon.data = { section = "no_mag", loaded = {}, is_weapon = true }
+                return 11
+            end
+            magazines.on_item_drag_dropped = function(magazine, current_weapon)
+                current_weapon.data = magazine.data
+                current_weapon.data.is_weapon = true
+                magazine.data = nil
+                items_by_id[11] = nil
+            end
+            magazines.load_weapon = magazines.on_item_drag_dropped
+            level = {
+                object_by_id = function(id) return items_by_id[id] end
+            }
+            """
+        )
+        ammo = self.lua.globals().make_test_ammo(12, "fmj", 2)
+
+        self.api.on_key_press(37)
+        self.assertFalse(self.api.queue_active())
+
+        for timestamp in (0, 150, 151, 152, 252, 352, 353, 354):
+            self.lua.globals().set_clock(timestamp)
+            self.api.on_update()
+
+        weapon = self.lua.globals().items_by_id[10]
+        self.assertEqual(
+            len(weapon["data"]["loaded"]),
+            3,
+            f"messages={list(self.lua.globals().ui_messages.values())}, "
+            f"active_slot={self.lua.globals().active_slot}",
+        )
+        self.assertEqual(ammo["count"], 1)
+        self.assertTrue(self.lua.globals().released_objects[ammo["value"]])
+        self.assertFalse(self.api.queue_active())
+        self.assertIsNone(self.lua.globals().items_by_id[11])
+
+    def test_immersive_check_waits_for_idle_weapon_and_check_animation(self):
+        self.lua.execute(
+            """
+            local weapon = {
+                kind = "weapon",
+                value = 20,
+                weapon_section = "test_weapon",
+                state = 2,
+                data = { section = "test_mag", loaded = { "fmj" }, is_weapon = true }
+            }
+            function weapon:id() return self.value end
+            function weapon:section() return self.weapon_section end
+            function weapon:get_state() return self.state end
+            function weapon:switch_state(value) self.state = value end
+            active_weapon = weapon
+            active_slot = 4
+            items_by_id[20] = weapon
+            db.actor.active_item = function() return active_weapon end
+            db.actor.active_slot = function() return active_slot end
+            db.actor.activate_slot = function(self, slot)
+                active_slot = slot
+                active_weapon = slot == 4 and weapon or nil
+            end
+            level = { object_by_id = function(id) return items_by_id[id] end }
+            ui_mcm.get = function(path)
+                if path == "mags_autoload/ma_autoload/weapon_refill_immersive_check" then
+                    return true
+                end
+            end
+            MagCheckUI = {}
+            ammo_check_calls = 0
+            check_started = false
+            magazines.eject_magazine = function()
+                eject_calls = (eject_calls or 0) + 1
+            end
+            magazines.load_weapon = function() end
+            magazines.action_start_reload = function() end
+            magazines.do_interrupt_reload = function() end
+            ammo_check_mcm = {
+                check_Ammo = function()
+                    ammo_check_calls = ammo_check_calls + 1
+                    check_started = true
+                end,
+                is_check_animating = function() return check_started and clock < 100 end,
+                check_anim_ends_at = function() return check_started and 100 or 0 end
+            }
+            """
+        )
+        self.lua.globals().make_test_ammo(21, "fmj", 2)
+
+        self.api.on_key_press(37)
+        self.api.on_update()
+        self.assertEqual(self.lua.globals().ammo_check_calls, 0)
+
+        self.lua.execute("items_by_id[20].state = 0")
+        self.lua.globals().set_clock(10)
+        self.api.on_update()
+        self.assertEqual(
+            self.lua.globals().ammo_check_calls,
+            1,
+            f"messages={list(self.lua.globals().ui_messages.values())}, "
+            f"weapon_state={self.lua.globals().items_by_id[20]['state']}",
+        )
+
+        self.lua.globals().set_clock(99)
+        self.api.on_update()
+        self.assertEqual(self.lua.globals().eject_calls or 0, 0)
+
+        self.lua.globals().set_clock(100)
+        self.api.on_update()
+        self.assertEqual(self.lua.globals().eject_calls or 0, 0)
 
     def test_repressing_autoload_key_cancels_active_queue(self):
         mag = self.lua.globals().make_test_mag(
@@ -884,6 +1124,47 @@ class AutoloadQueueTests(unittest.TestCase):
         self.assertFalse(self.api.queue_active())
         messages = self.lua.globals().ui_messages
         self.assertIn("unloaded 1 magazines, 2 rounds", messages[len(messages)])
+
+    def test_sprint_continue_preserves_manual_aml_unload_only_for_sprint_cancel(self):
+        self.lua.execute(
+            """
+            sprint_mode = 1
+            sprinting = true
+            magload_interrupts = 0
+            ui_mcm = { get = function() return sprint_mode end }
+            IsMoveState = function(state) return sprinting and state == "mcSprint" end
+            RegisterScriptCallback = function() end
+            magazines.do_interrupt_magload = function()
+                magload_interrupts = magload_interrupts + 1
+            end
+            mag_field_load = {
+                busy_hands_tick = function()
+                    if IsMoveState("mcSprint") then
+                        magazines.do_interrupt_magload()
+                    end
+                end
+            }
+            on_game_start()
+            mag_field_load.busy_hands_tick()
+            """
+        )
+        self.assertEqual(self.lua.globals().magload_interrupts, 0)
+
+        self.lua.execute(
+            """
+            sprint_mode = 0
+            mag_field_load.busy_hands_tick()
+            """
+        )
+        self.assertEqual(self.lua.globals().magload_interrupts, 1)
+
+        self.lua.execute(
+            """
+            sprint_mode = 1
+            magazines.do_interrupt_magload()
+            """
+        )
+        self.assertEqual(self.lua.globals().magload_interrupts, 2)
 
     def test_aml_unload_all_waits_for_driver_then_finishes(self):
         spare_mag = self.lua.globals().make_test_mag(

@@ -45,6 +45,24 @@
 	<string id="ui_mcm_mags_autoload_key_desc">
 		<text>Press this key to top up incomplete Mags Reloaded Loadout magazines. Works in the inventory; with 'Use without opening the inventory' turned on it also works outside it. Marked magazines use Mags Reloaded's FMJ/AP/HP/buck/slug classifier; empty marked magazines can be filled too.</text>
 	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_key">
+		<text>Refill active weapon magazine key</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_key_desc">
+		<text>Works with the inventory open or closed: ejects the active weapon's magazine, tops it up using its current ammo or mark, then reloads it. This is separate from the regular Autoload key (B). Default: L.</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_immersive_check">
+		<text>Use Immersive Ammo Check before refill</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_immersive_check_desc">
+		<text>When enabled and Immersive Ammo Check is installed, perform its ammo check before ejecting the magazine. If the addon is unavailable, refill continues without the check.</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_quick_insert">
+		<text>Quick magazine insert with click (skip reload anim)</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_quick_insert_desc">
+		<text>When enabled, after refilling and drawing the weapon, the magazine is inserted directly with a click sound instead of playing the weapon's full reload animation (avoids pulling the magazine a second time).</text>
+	</string>
 	<string id="ui_mcm_mags_autoload_speed">
 		<text>Autoload speed multiplier</text>
 	</string>
