@@ -10,13 +10,13 @@
 		<text>Mags Autoload</text>
 	</string>
 	<string id="ui_mcm_menu_ma_autoload">
-		<text>Auto&#322;adowanie</text>
+		<text>Auto³adowanie</text>
 	</string>
 	<string id="ui_mcm_menu_ma_balance">
-		<text>R&#243;wnowa&#380;enie</text>
+		<text>Równowa¿enie</text>
 	</string>
 	<string id="ui_mcm_menu_ma_unload">
-		<text>Roz&#322;adowywanie</text>
+		<text>Roz³adowywanie</text>
 	</string>
 	<string id="ui_mcm_menu_ma_aml">
 		<text>AML / tryb poza ekwipunkiem</text>
@@ -25,13 +25,13 @@
 		<text>Raporty i diagnostyka</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_tab_autoload">
-		<text>Ustawienia auto&#322;adowania</text>
+		<text>Ustawienia auto³adowania</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_tab_balance">
-		<text>R&#243;wnowa&#380;enie magazynk&#243;w</text>
+		<text>Równowa¿enie magazynków</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_tab_unload">
-		<text>Roz&#322;adowywanie magazynk&#243;w</text>
+		<text>Roz³adowywanie magazynków</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_tab_aml">
 		<text>AML i tryb poza ekwipunkiem</text>
@@ -40,103 +40,103 @@
 		<text>Raporty i diagnostyka</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_key">
-		<text>Klawisz auto&#322;adowania</text>
+		<text>Klawisz auto³adowania</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_key_desc">
-		<text>Naci&#347;nij ten klawisz, aby uzupe&#322;ni&#263; niepe&#322;ne magazynki Loadoutu Mags Reloaded. Dzia&#322;a w ekwipunku; po w&#322;&#261;czeniu opcji &#8222;U&#380;ywaj bez otwierania ekwipunku&#8221; tak&#380;e poza nim. Oznaczone magazynki korzystaj&#261; z klasyfikatora FMJ/AP/HP/buck/slug; mo&#380;na te&#380; &#322;adowa&#263; puste oznaczone magazynki.</text>
+		<text>Naciœnij ten klawisz, aby uzupe³niæ niepe³ne magazynki Loadoutu Mags Reloaded. Dzia³a w ekwipunku; po w³¹czeniu opcji „U¿ywaj bez otwierania ekwipunku” tak¿e poza nim. Oznaczone magazynki korzystaj¹ z klasyfikatora FMJ/AP/HP/buck/slug; mo¿na te¿ ³adowaæ puste oznaczone magazynki.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_weapon_refill_key">
-		<text>Klawisz do&#322;adowania magazynka aktywnej broni</text>
+		<text>Klawisz do³adowania magazynka aktywnej broni</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_weapon_refill_key_desc">
-		<text>Dzia&#322;a przy otwartym i zamkni&#281;tym ekwipunku: wyjmuje magazynek z aktywnej broni, uzupe&#322;nia go wed&#322;ug aktualnej amunicji lub oznaczenia, a nast&#281;pnie wk&#322;ada go z powrotem. To osobna funkcja, niezale&#380;na od zwyk&#322;ego klawisza auto&#322;adowania (B). Domy&#347;lnie: L.</text>
+		<text>Dzia³a przy otwartym i zamkniêtym ekwipunku: wyjmuje magazynek z aktywnej broni, uzupe³nia go wed³ug aktualnej amunicji lub oznaczenia, a nastêpnie wk³ada go z powrotem. To osobna funkcja, niezale¿na od zwyk³ego klawisza auto³adowania (B). Domyœlnie: L.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_weapon_refill_immersive_check">
-		<text>U&#380;yj Immersive Ammo Check przed do&#322;adowaniem</text>
+		<text>U¿yj Immersive Ammo Check przed do³adowaniem</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_weapon_refill_immersive_check_desc">
-		<text>Po w&#322;&#261;czeniu i wykryciu Immersive Ammo Check wykonuje jego sprawdzenie amunicji przed wyj&#281;ciem magazynka. Je&#347;li dodatek nie jest dost&#281;pny, do&#322;adowanie b&#281;dzie kontynuowane bez sprawdzenia.</text>
+		<text>Po w³¹czeniu i wykryciu Immersive Ammo Check wykonuje jego sprawdzenie amunicji przed wyjêciem magazynka. Jeœli dodatek nie jest dostêpny, do³adowanie bêdzie kontynuowane bez sprawdzenia.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_weapon_refill_quick_insert">
-		<text>Szybkie wpi&#281;cie magazynka z klikiem (bez animacji prze&#322;adowania)</text>
+		<text>Szybkie wpiêcie magazynka z klikiem (bez animacji prze³adowania)</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_weapon_refill_quick_insert_desc">
-		<text>Po w&#322;&#261;czeniu, po do&#322;adowaniu magazynka i wyci&#261;gni&#281;ciu broni, magazynek zostaje wpi&#281;ty bezpo&#347;rednio z d&#378;wi&#281;kiem klikni&#281;cia zamiast odgrywania pe&#322;nej animacji prze&#322;adowania broni (eliminuje drugie wyci&#261;ganie magazynka).</text>
+		<text>Po w³¹czeniu, po do³adowaniu magazynka i wyci¹gniêciu broni, magazynek zostaje wpiêty bezpoœrednio z dŸwiêkiem klikniêcia zamiast odgrywania pe³nej animacji prze³adowania broni (eliminuje drugie wyci¹ganie magazynka).</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_weapon_refill_ammo_fallback">
-		<text>U&#380;yj innej zgodnej amunicji przy braku obecnej</text>
+		<text>U¿yj innej zgodnej amunicji przy braku obecnej</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_weapon_refill_ammo_fallback_desc">
-		<text>Dla nieoznaczonych magazynk&#243;w w aktywnej broni: je&#347;li sko&#324;czy&#322; si&#281; dotychczasowy typ amunicji (lub magazynek jest pusty), automatycznie dobiera najliczniejsz&#261; zgodn&#261; amunicj&#281; z ekwipunku zamiast przerywa&#263;.</text>
+		<text>Dla nieoznaczonych magazynków w aktywnej broni: jeœli skoñczy³ siê dotychczasowy typ amunicji (lub magazynek jest pusty), automatycznie dobiera najliczniejsz¹ zgodn¹ amunicjê z ekwipunku zamiast przerywaæ.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_speed">
-		<text>Mno&#380;nik pr&#281;dko&#347;ci auto&#322;adowania</text>
+		<text>Mno¿nik prêdkoœci auto³adowania</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_speed_desc">
-		<text>Zakres: 0.25-5.00. Bez AML warto&#347;&#263; 1.00 u&#380;ywa op&#243;&#378;nienia Mags Reloaded. Przy w&#322;&#261;czonym AML (Animated Magazine Loading) pr&#281;dko&#347;&#263; animacji jest ograniczona do 2.0. Ustaw pr&#281;dko&#347;&#263; bazow&#261; w MCM Mags Reloaded &gt; AML Load Animation Speed; warto&#347;ci powy&#380;ej 2.00 w tym suwaku nie przekrocz&#261; limitu AML.</text>
+		<text>Zakres: 0.25-5.00. Bez AML wartoœæ 1.00 u¿ywa opóŸnienia Mags Reloaded. Przy w³¹czonym AML (Animated Magazine Loading) prêdkoœæ animacji jest ograniczona do 2.0. Ustaw prêdkoœæ bazow¹ w MCM Mags Reloaded &gt; AML Load Animation Speed; wartoœci powy¿ej 2.00 w tym suwaku nie przekrocz¹ limitu AML.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_load_order">
-		<text>Kolejno&#347;&#263; &#322;adowania magazynk&#243;w Loadoutu</text>
+		<text>Kolejnoœæ ³adowania magazynków Loadoutu</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_load_order_desc">
-		<text>Wybierz kolejno&#347;&#263; uzupe&#322;niania magazynk&#243;w Loadoutu: domy&#347;lna (po ID), najpierw prawie pe&#322;ne (najszybciej gotowy magazynek) lub najpierw najbardziej puste.</text>
+		<text>Wybierz kolejnoœæ uzupe³niania magazynków Loadoutu: domyœlna (po ID), najpierw prawie pe³ne (najszybciej gotowy magazynek) lub najpierw najbardziej puste.</text>
 	</string>
 	<string id="ui_mcm_lst_order_default">
-		<text>Domy&#347;lna (po ID)</text>
+		<text>Domyœlna (po ID)</text>
 	</string>
 	<string id="ui_mcm_lst_order_fullest_first">
-		<text>Najpierw prawie pe&#322;ne</text>
+		<text>Najpierw prawie pe³ne</text>
 	</string>
 	<string id="ui_mcm_lst_order_emptiest_first">
 		<text>Najpierw najbardziej puste</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_enabled">
-		<text>W&#322;&#261;cz r&#243;wnowa&#380;enie amunicji</text>
+		<text>W³¹cz równowa¿enie amunicji</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_enabled_desc">
-		<text>Skanuje aktualne magazynki Loadoutu i lu&#378;n&#261; amunicj&#281;. Magazynki bez oznaczenia grupuje wed&#322;ug za&#322;adowanego typu amunicji; mo&#380;e te&#380; do&#322;adowa&#263; pojedynczy magazynek z pasuj&#261;cych pude&#322;ek. Najpierw u&#380;ywa naboj&#243;w z pude&#322;ek; wy&#322;adowuje tylko minimaln&#261; nadwy&#380;k&#281; z magazynk&#243;w, gdy same pude&#322;ka nie wystarcz&#261; do wyr&#243;wnania. Domy&#347;lnie wy&#322;&#261;czone.</text>
+		<text>Skanuje aktualne magazynki Loadoutu i luŸn¹ amunicjê. Magazynki bez oznaczenia grupuje wed³ug za³adowanego typu amunicji; mo¿e te¿ do³adowaæ pojedynczy magazynek z pasuj¹cych pude³ek. Najpierw u¿ywa nabojów z pude³ek; wy³adowuje tylko minimaln¹ nadwy¿kê z magazynków, gdy same pude³ka nie wystarcz¹ do wyrównania. Domyœlnie wy³¹czone.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_key_mode">
-		<text>Klawisz r&#243;wnowa&#380;enia</text>
+		<text>Klawisz równowa¿enia</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_key_mode_desc">
-		<text>Wybierz zwyk&#322;y klawisz auto&#322;adowania albo osobny klawisz.</text>
+		<text>Wybierz zwyk³y klawisz auto³adowania albo osobny klawisz. Przy wspólnym klawiszu równowa¿enie ZASTÊPUJE zwyk³e auto³adowanie, a kolejnoœæ ³adowania i ustawienie konfliktu oznaczeñ nie s¹ u¿ywane.</text>
 	</string>
 	<string id="ui_mcm_lst_balance_same_key">
-		<text>U&#380;yj klawisza auto&#322;adowania</text>
+		<text>U¿yj klawisza auto³adowania</text>
 	</string>
 	<string id="ui_mcm_lst_balance_separate_key">
-		<text>U&#380;yj osobnego klawisza</text>
+		<text>U¿yj osobnego klawisza</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_key">
-		<text>Klawisz r&#243;wnowa&#380;enia magazynk&#243;w</text>
+		<text>Klawisz równowa¿enia magazynków</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_key_desc">
-		<text>Dzia&#322;a tylko po wybraniu osobnego klawisza. Domy&#347;lnie: N.</text>
+		<text>Dzia³a tylko po wybraniu osobnego klawisza. Domyœlnie: N.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_mix">
-		<text>Mieszaj zgodn&#261; amunicj&#281; podczas r&#243;wnowa&#380;enia</text>
+		<text>Mieszaj zgodn¹ amunicjê podczas równowa¿enia</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_mix_desc">
-		<text>Domy&#347;lnie wy&#322;&#261;czone: wyr&#243;wnuj osobno dok&#322;adne typy amunicji i respektuj oznaczenia magazynk&#243;w. Po w&#322;&#261;czeniu najpierw u&#380;ywaj dominuj&#261;cego typu amunicji w magazynku, a inne zgodne typy dopiero po jego wyczerpaniu; oznaczenia s&#261; ignorowane. Po w&#322;&#261;czeniu grupy zgodnych typ&#243;w amunicji s&#261; &#322;&#261;czone podczas balansowania.</text>
+		<text>Tylko równowa¿enie. Domyœlnie wy³¹czone: wyrównuj osobno dok³adne typy amunicji i respektuj oznaczenia magazynków. Po w³¹czeniu zgodne typy s¹ ³¹czone; najpierw u¿ywana jest preferowana amunicja, a inne dopiero po jej wyczerpaniu, bez wzglêdu na oznaczenia.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_continue_field">
-		<text>Kontynuuj kolejk&#281; po zamkni&#281;ciu ekwipunku (AML)</text>
+		<text>Kontynuuj kolejkê po zamkniêciu ekwipunku</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_continue_field_desc">
-		<text>Gdy aktywny jest zgodny sterownik Animated Magazine Loading, a Field Loading Mags Reloaded jest w&#322;&#261;czone, autoload, roz&#322;adowanie i balansowanie trwaj&#261; po zamkni&#281;ciu ekwipunku. Kolejk&#281; przerywa tylko polecenie gracza: strza&#322;, wyci&#261;gni&#281;cie broni, skok lub u&#380;ycie przedmiotu (medykament, jedzenie, picie...). Sprint zale&#380;y od ustawienia poni&#380;ej. Domy&#347;lnie w&#322;&#261;czone; dzia&#322;a tylko po wykryciu AML.</text>
+		<text>Auto³adowanie, roz³adowanie i równowa¿enie trwaj¹ po zamkniêciu ekwipunku. Przy zgodnym sterowniku Animated Magazine Loading musi byæ te¿ w³¹czone Field Loading w Mags Reloaded. Kolejkê przerywa polecenie gracza: strza³, wyci¹gniêcie broni, skok lub u¿ycie przedmiotu (medykament, jedzenie, picie...). Sprint zale¿y od ustawienia poni¿ej. Domyœlnie w³¹czone.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_enabled">
-		<text>U&#380;ywaj bez otwierania ekwipunku (AML)</text>
+		<text>U¿ywaj bez otwierania ekwipunku</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_enabled_desc">
-		<text>Uruchamiaj Autoload, Balansowanie i Roz&#322;adowanie prosto z gry, przy zamkni&#281;tym ekwipunku, tymi samymi klawiszami co w ekwipunku. Wymaga AML i opcji &#8222;Kontynuuj kolejk&#281; po zamkni&#281;ciu ekwipunku (AML)&#8221;. Domy&#347;lnie wy&#322;&#261;czone.</text>
+		<text>Uruchamiaj auto³adowanie, równowa¿enie i roz³adowanie prosto z gry, przy zamkniêtym ekwipunku, tymi samymi klawiszami co w ekwipunku. Wymaga opcji „Kontynuuj kolejkê po zamkniêciu ekwipunku”. Dzia³a z AML i bez niego; z AML musi byæ w³¹czone Field Loading w Mags Reloaded. Domyœlnie wy³¹czone.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_modifier">
 		<text>Kombinacja klawiszy poza ekwipunkiem</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_modifier_desc">
-		<text>Jak uruchomi&#263; operacj&#281; przy zamkni&#281;tym ekwipunku (ma znaczenie tylko, gdy powy&#380;sza opcja jest w&#322;&#261;czona). &#8222;Sam klawisz&#8221;: wystarczy nacisn&#261;&#263; klawisz Autoload / Balansowania / Roz&#322;adowania. Ten klawisz zrobi TE&#379; swoj&#261; zwyk&#322;&#261; rzecz w grze (np. C = kucanie), wi&#281;c wybierz klawisze, kt&#243;rych nic innego nie u&#380;ywa. &#8222;Alt / Ctrl / Shift / W&#322;asny klawisz + klawisz&#8221;: przytrzymaj ten klawisz i naci&#347;nij klawisz Autoload / Balansowania / Roz&#322;adowania; wtedy naci&#347;ni&#281;cie nie trafia do gry, wi&#281;c nic innego si&#281; nie dzieje. Domy&#347;lnie: Alt + klawisz.</text>
+		<text>Jak uruchomiæ operacjê przy zamkniêtym ekwipunku (ma znaczenie tylko, gdy powy¿sza opcja jest w³¹czona). „Sam klawisz”: wystarczy nacisn¹æ klawisz Autoload / Balansowania / Roz³adowania. Ten klawisz zrobi TE¯ swoj¹ zwyk³¹ rzecz w grze (np. C = kucanie), wiêc wybierz klawisze, których nic innego nie u¿ywa. „Alt / Ctrl / Shift / W³asny klawisz + klawisz”: przytrzymaj ten klawisz i naciœnij klawisz Autoload / Balansowania / Roz³adowania; wtedy naciœniêcie nie trafia do gry, wiêc nic innego siê nie dzieje. Domyœlnie: Alt + klawisz.</text>
 	</string>
 	<string id="ui_mcm_lst_field_mod_none">
 		<text>Sam klawisz (bez kombinacji)</text>
@@ -151,55 +151,55 @@
 		<text>Shift + klawisz</text>
 	</string>
 	<string id="ui_mcm_lst_field_mod_custom">
-		<text>W&#322;asny klawisz + klawisz</text>
+		<text>W³asny klawisz + klawisz</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_modifier_key">
-		<text>W&#322;asny klawisz kombinacji</text>
+		<text>W³asny klawisz kombinacji</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_modifier_key_desc">
-		<text>Klawisz do przytrzymania, gdy &#8222;Kombinacja klawiszy poza ekwipunkiem&#8221; jest ustawiona na &#8222;W&#322;asny klawisz + klawisz&#8221;. Ignorowany przy pozosta&#322;ych ustawieniach. Wybierz klawisz, kt&#243;rego nie potrzebujesz podczas gry.</text>
+		<text>Klawisz do przytrzymania, gdy „Kombinacja klawiszy poza ekwipunkiem” jest ustawiona na „W³asny klawisz + klawisz”. Ignorowany przy pozosta³ych ustawieniach. Wybierz klawisz, którego nie potrzebujesz podczas gry.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_step_gap">
-		<text>Przerwa mi&#281;dzy magazynkami przy balansowaniu (ms)</text>
+		<text>Przerwa miêdzy magazynkami przy balansowaniu (ms)</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_step_gap_desc">
-		<text>Op&#243;&#378;nienie mi&#281;dzy animacj&#261; jednego magazynka a nast&#281;pnego podczas balansowania. 0 uruchamia kolejny magazynek natychmiast, jak zwyk&#322;y autoload, co powinno zapobiec ponownemu wyci&#261;ganiu i chowaniu broni mi&#281;dzy magazynkami. Zwi&#281;ksz, je&#347;li przy 0 zdarzaj&#261; si&#281; pomini&#281;te naboje lub b&#322;&#281;dy.</text>
+		<text>OpóŸnienie miêdzy animacj¹ jednego magazynka a nastêpnego podczas balansowania. 0 uruchamia kolejny magazynek natychmiast, jak zwyk³y autoload, co powinno zapobiec ponownemu wyci¹ganiu i chowaniu broni miêdzy magazynkami. Zwiêksz, jeœli przy 0 zdarzaj¹ siê pominiête naboje lub b³êdy.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_close_grace">
-		<text>Czas tolerancji po zamkni&#281;ciu ekwipunku (ms)</text>
+		<text>Czas tolerancji po zamkniêciu ekwipunku (ms)</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_close_grace_desc">
-		<text>Tu&#380; po zamkni&#281;ciu ekwipunku animacja plecaka chwilowo zajmuje r&#281;ce i mo&#380;e przerwa&#263; bie&#380;&#261;c&#261; akcj&#281; magazynka. W tym oknie (domy&#347;lnie 2000 ms) takie przerwanie jest traktowane jako chwilowe: kolejka robi pauz&#281; i wznawia si&#281; zamiast si&#281; ko&#324;czy&#263;. Skok, wyci&#261;gni&#281;cie broni i u&#380;ycie przedmiotu nadal przerywaj&#261; j&#261; natychmiast. 0 = stare zachowanie (ka&#380;de przerwanie ko&#324;czy kolejk&#281;).</text>
+		<text>Tu¿ po zamkniêciu ekwipunku animacja plecaka chwilowo zajmuje rêce i mo¿e przerwaæ bie¿¹c¹ akcjê magazynka. W tym oknie (domyœlnie 2000 ms) takie przerwanie jest traktowane jako chwilowe: kolejka robi pauzê i wznawia siê zamiast siê koñczyæ. Skok, wyci¹gniêcie broni i u¿ycie przedmiotu nadal przerywaj¹ j¹ natychmiast. 0 = stare zachowanie (ka¿de przerwanie koñczy kolejkê).</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_sprint_mode">
 		<text>Zachowanie kolejki podczas sprintu</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_sprint_mode_desc">
-		<text>Wybierz, czy sprint przerywa ca&#322;&#261; aktywn&#261; kolejk&#281;. Wyci&#261;gni&#281;cie broni i inne akcje zajmuj&#261;ce r&#281;ce nadal j&#261; przerywaj&#261;.</text>
+		<text>Wybierz, czy sprint przerywa ca³¹ aktywn¹ kolejkê. Wyci¹gniêcie broni i inne akcje zajmuj¹ce rêce nadal j¹ przerywaj¹.</text>
 	</string>
 	<string id="ui_mcm_lst_sprint_cancel_queue">
-		<text>Przerwij kolejk&#281; podczas sprintu</text>
+		<text>Przerwij kolejkê podczas sprintu</text>
 	</string>
 	<string id="ui_mcm_lst_sprint_continue_queue">
-		<text>Kontynuuj kolejk&#281; podczas sprintu</text>
+		<text>Kontynuuj kolejkê podczas sprintu</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_unload_all_enabled">
-		<text>W&#322;&#261;cz roz&#322;adowywanie magazynk&#243;w spoza Loadoutu</text>
+		<text>W³¹cz roz³adowywanie magazynków spoza Loadoutu</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_unload_all_enabled_desc">
-		<text>Naci&#347;nij ustawiony klawisz (domy&#347;lnie C), aby roz&#322;adowa&#263; za&#322;adowane magazynki nieoznaczone jako Loadout w Mags Reloaded. Magazynki Loadoutu pozostaj&#261; nietkni&#281;te. Domy&#347;lnie wy&#322;&#261;czone.</text>
+		<text>Naciœnij ustawiony klawisz (domyœlnie C), aby roz³adowaæ za³adowane magazynki nieoznaczone jako Loadout w Mags Reloaded. Magazynki Loadoutu pozostaj¹ nietkniête. Domyœlnie wy³¹czone.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_unload_all_key">
-		<text>Klawisz roz&#322;adowania magazynk&#243;w spoza Loadoutu</text>
+		<text>Klawisz roz³adowania magazynków spoza Loadoutu</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_unload_all_key_desc">
-		<text>Domy&#347;lnie: C. Dzia&#322;a tylko po w&#322;&#261;czeniu opcji roz&#322;adowywania.</text>
+		<text>Domyœlnie: C. Dzia³a tylko po w³¹czeniu opcji roz³adowywania.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_language">
-		<text>J&#281;zyk komunikat&#243;w na ekranie</text>
+		<text>Jêzyk komunikatów na ekranie</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_language_desc">
-		<text>Wybierz j&#281;zyk komunikat&#243;w i raport&#243;w Mags Autoload.</text>
+		<text>Wybierz jêzyk komunikatów i raportów Mags Autoload.</text>
 	</string>
 	<string id="ui_mcm_lst_english">
 		<text>English</text>
@@ -211,27 +211,27 @@
 		<text>Konflikt amunicji w oznaczonym magazynku</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_marked_mode_desc">
-		<text>Dotyczy tylko oznaczonych magazynk&#243;w. Pomi&#324; pozostawia magazynek z inn&#261; klas&#261; amunicji bez zmian. Mieszaj dodaje oznaczon&#261; klas&#281; obok obecnych naboj&#243;w. Zast&#261;p zwraca obecne naboje do ekwipunku i &#322;aduje oznaczon&#261; klas&#281;.</text>
+		<text>Dotyczy tylko oznaczonych magazynków przy ³adowaniu (auto³adowanie i do³adowanie broni). Pomijanie zostawia magazynki z inn¹ klas¹ amunicji. Mieszanie zachowuje za³adowane naboje, ³aduje najpierw oznaczon¹ klasê, a po jej wyczerpaniu inne zgodne naboje. Zastêpowanie zwraca naboje do ekwipunku i ³aduje oznaczon¹ klasê.</text>
 	</string>
 	<string id="ui_mcm_lst_skip_conflict">
-		<text>Pomi&#324; magazynki z konfliktem</text>
+		<text>Pomiñ magazynki z konfliktem</text>
 	</string>
 	<string id="ui_mcm_lst_mix_marked_ammo">
-		<text>Mieszaj z obecn&#261; amunicj&#261;</text>
+		<text>Mieszaj z obecn¹ amunicj¹</text>
 	</string>
 	<string id="ui_mcm_lst_replace_marked_ammo">
-		<text>Zast&#261;p obecn&#261; amunicj&#281;</text>
+		<text>Zast¹p obecn¹ amunicjê</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_show_report">
-		<text>Poka&#380; raport zako&#324;czenia na ekranie</text>
+		<text>Poka¿ raport zakoñczenia na ekranie</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_show_report_desc">
-		<text>Poka&#380; lub ukryj podsumowanie po zako&#324;czeniu albo przerwaniu &#322;adowania. Komunikaty o rozpocz&#281;ciu i b&#322;&#281;dach pozostaj&#261; widoczne.</text>
+		<text>Poka¿ lub ukryj podsumowanie po zakoñczeniu albo przerwaniu ³adowania. Komunikaty o rozpoczêciu i b³êdach pozostaj¹ widoczne.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_debug">
 		<text>Log debugowania</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_debug_desc">
-		<text>Zapisuj w logu gry ka&#380;dy klawisz naci&#347;ni&#281;ty w ekwipunku i wyniki auto&#322;adowania. Domy&#347;lnie wy&#322;&#261;czone.</text>
+		<text>Zapisuj w logu gry ka¿dy klawisz naciœniêty w ekwipunku i wyniki auto³adowania. Domyœlnie wy³¹czone.</text>
 	</string>
 </string_table>

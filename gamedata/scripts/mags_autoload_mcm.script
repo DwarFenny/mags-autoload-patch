@@ -1,16 +1,16 @@
 --[[
-    mags_autoload.script  (v0.3.0-rc.1)
+    mags_autoload_mcm.script  (v0.4.0-rc.2)
     Addon do GAMMA Mags Reloaded.
 
     Skanuje ekwipunek jednorazowo i po kolei uzupelnia magazynki Loadoutu.
     Oznaczone magazynki korzystaja z klasy amunicji zapisanej w ich znaczniku.
 
-    Instalacja: gamedata/scripts/mags_autoload.script w nowym modzie (MO2),
+    Instalacja: gamedata/scripts/mags_autoload_mcm.script w nowym modzie (MO2),
     ladowany po GAMMA.MAGS.RELOADED.
 ]]
 
 -- znacznik: pojawi sie w logu przy ladowaniu skryptu (zawsze, niezaleznie od debug)
-printf("[mags_autoload] script file loaded (v0.3.0-rc.1, mags_autoload_mcm)")
+printf("[mags_autoload] script file loaded (v0.4.0-rc.2, mags_autoload_mcm)")
 
 -- Konfiguracja przez MCM: Opcje -> MCM -> Mags Autoload
 -- Jesli MCM nie jest zaladowany, uzywane sa wartosci domyslne ponizej.
@@ -87,6 +87,26 @@ local function dbg(fmt, ...)
 	if get_cfg("debug", DEFAULT_DEBUG) then
 		printf("[mags_autoload] " .. fmt, ...)
 	end
+end
+
+-- ID zapamietane przy skanie: nie wolamy metod na obiekcie, ktory mogl juz zniknac
+local item_ids = setmetatable({}, { __mode = "k" })
+
+local function item_id(item)
+	local id = item_ids[item]
+	if not id then
+		id = item:id()
+		item_ids[item] = id
+	end
+	return id
+end
+
+-- true, jesli przedmiot nadal istnieje i jest w ekwipunku gracza
+local function is_owned(item)
+	if not item or not db.actor then return false end
+	local current = level.object_by_id(item_id(item))
+	local parent = current and current:parent()
+	return parent ~= nil and parent:id() == db.actor:id()
 end
 
 local function cfg_enabled(id, default)
@@ -174,6 +194,12 @@ function on_mcm_load()
 	}
 end
 
+-- marked_mode 1 ("Mix"): oznaczony magazynek moze dobrac inny zgodny typ,
+-- gdy zabraknie amunicji z oznaczenia (checkbox balance_mix dotyczy tylko balansowania)
+local function mix_marked_on_load()
+	return tonumber(get_cfg("marked_mode", DEFAULT_MARKED_MODE)) == 1
+end
+
 local function inventory_open()
 	return actor_menu and actor_menu.get_last_mode and actor_menu.get_last_mode() ~= 0
 end
@@ -209,6 +235,7 @@ local function scan_loadout()
 
 						local ammo_sec = not mark and pick_ammo_section(mag_data.loaded) or nil
 						if mark or ammo_sec then
+							item_id(item)
 							candidates[#candidates + 1] = {
 								mag = item,
 								mark = mark,
@@ -224,6 +251,7 @@ local function scan_loadout()
 			local sec = item:section()
 			boxes[sec] = boxes[sec] or {}
 			boxes[sec][#boxes[sec] + 1] = item
+			item_id(item)
 		end
 	end)
 
@@ -251,6 +279,19 @@ local function scan_loadout()
 				end
 			end
 			ammo_sec = best_section
+		end
+		-- brak amunicji z oznaczenia w trybie Mix -> inna zgodna
+		if candidate.mark and mix_marked_on_load()
+			and (ammo_totals[ammo_sec or false] or 0) <= 0
+		then
+			local compatible = magazine_binder.get_magazine_caliber(candidate.mag) or {}
+			local best_count = 0
+			for j = 1, #compatible do
+				local count = ammo_totals[compatible[j]] or 0
+				if count > best_count then
+					best_count, ammo_sec = count, compatible[j]
+				end
+			end
 		end
 		if ammo_sec and (ammo_totals[ammo_sec] or 0) > 0 then
 			candidate.ammo_section = ammo_sec
@@ -280,6 +321,7 @@ local function collect_ammo_boxes()
 			local sec = item:section()
 			boxes[sec] = boxes[sec] or {}
 			boxes[sec][#boxes[sec] + 1] = item
+			item_id(item)
 		end
 	end)
 	return boxes
@@ -321,6 +363,7 @@ local function scan_balance_inventory()
 							rounds[#rounds + 1] = ammo_section
 							loaded_totals[ammo_section] = (loaded_totals[ammo_section] or 0) + 1
 						end
+						item_id(item)
 						candidates[#candidates + 1] = {
 							mag = item,
 							mark = mag_marks and mag_marks.get_mark and mag_marks.get_mark(id),
@@ -337,6 +380,7 @@ local function scan_balance_inventory()
 			local section = item:section()
 			boxes[section] = boxes[section] or {}
 			boxes[section][#boxes[section] + 1] = item
+			item_id(item)
 		end
 	end)
 
@@ -712,7 +756,9 @@ local function count_boxes_for_section(boxes, section)
 	local count = 0
 	local list = boxes[section] or {}
 	for i = 1, #list do
-		count = count + (list[i]:ammo_get_count() or 0)
+		if is_owned(list[i]) then
+			count = count + (list[i]:ammo_get_count() or 0)
+		end
 	end
 	return count
 end
@@ -729,6 +775,34 @@ local function balance_boxes_ready(queue, boxes)
 		end
 	end
 	return true
+end
+
+local function find_ammo_box(boxes, ammo_section)
+	local list = boxes[ammo_section]
+	if not list then return nil end
+	for i = #list, 1, -1 do
+		local box = list[i]
+		if is_owned(box) and box:ammo_get_count() > 0 then
+			return box
+		end
+	end
+	return nil
+end
+
+-- zwraca pudelko dla magazynka; w trybie Mix przelacza typ, gdy obecny sie skonczyl
+local function ensure_target_ammo(target, boxes)
+	local box = find_ammo_box(boxes, target.ammo_section)
+	if box or not (target.mark and mix_marked_on_load()) then return box end
+
+	local compatible = sorted_compatible_sections(target.mag)
+	local best_count = 0
+	for i = 1, #compatible do
+		local count = count_boxes_for_section(boxes, compatible[i])
+		if count > best_count then
+			best_count, target.ammo_section = count, compatible[i]
+		end
+	end
+	return find_ammo_box(boxes, target.ammo_section)
 end
 
 local function mark_balance_mag_touched(queue, mag)
@@ -778,6 +852,14 @@ local function select_weapon_refill_target(weapon, mag_data, boxes)
 			if count > best_count and priler_ammo_classifier.in_group(section, mark) then
 				ammo_section = section
 				best_count = count
+			end
+		end
+		if not ammo_section and mix_marked_on_load() then
+			for i = 1, #compatible do
+				local count = count_boxes_for_section(boxes, compatible[i])
+				if count > best_count then
+					ammo_section, best_count = compatible[i], count
+				end
 			end
 		end
 		if not ammo_section then
@@ -878,12 +960,15 @@ local function top_up_one_round(mag, boxes, ammo_section)
 	local box, available
 	while #list > 0 do
 		box = list[#list]
-		available = box:ammo_get_count()
-		if available > 0 then break end
+		if is_owned(box) then
+			available = box:ammo_get_count()
+			if available > 0 then break end
 
-		local se_box = alife_object(box:id())
-		if se_box then alife_release(se_box) end
+			local se_box = alife_object(box:id())
+			if se_box then alife_release(se_box) end
+		end
 		list[#list] = nil
+		box, available = nil, nil
 	end
 
 	if not box or available <= 0 then
@@ -914,6 +999,7 @@ end
 local autoload_queue
 local weapon_refill_session
 local pending_autoload_start
+local pending_weapon_restore -- musi byc przed finish_autoload
 local original_balance_load_round
 local original_balance_unload_round
 
@@ -924,7 +1010,7 @@ local function install_balance_round_hooks()
 			local done = original_balance_load_round(mag, capacity, silent)
 			local queue = autoload_queue
 			if queue and queue.operation == "balance" and queue.aml_phase == "balance_load"
-				and queue.aml_target_mag and queue.aml_target_mag.mag:id() == mag:id()
+				and queue.aml_target_mag and item_id(queue.aml_target_mag.mag) == mag:id()
 				and loaded_round_count(mag) >= queue.aml_target_count then
 				return true
 			end
@@ -937,7 +1023,7 @@ local function install_balance_round_hooks()
 			local done = original_balance_unload_round(mag, silent)
 			local queue = autoload_queue
 			if queue and queue.operation == "balance" and queue.aml_phase == "balance_unload"
-				and queue.aml_target_mag and queue.aml_target_mag.mag:id() == mag:id()
+				and queue.aml_target_mag and item_id(queue.aml_target_mag.mag) == mag:id()
 				and loaded_round_count(mag) <= queue.aml_target_count then
 				return true
 			end
@@ -1154,6 +1240,8 @@ local function describe_queue_finish(interrupted, reason)
 		state = localized("cancelled using the spinner", "przerwano kliknieciem w spinner")
 	elseif reason == "aml_unavailable" then
 		state = localized("AML driver unavailable", "sterownik AML niedostepny")
+	elseif reason == "item_gone" then
+		state = localized("stopped: a magazine left the inventory", "przerwano: magazynek zniknal z ekwipunku")
 	elseif reason == "action" then
 		state = localized("interrupted by another action", "przerwano przez inna akcje")
 	elseif reason == "player_action" then
@@ -1178,6 +1266,28 @@ local function describe_queue_finish(interrupted, reason)
 	return state, warning
 end
 
+-- "30/30, 20/30" dla magazynkow z kolejki (maks. 8 pozycji)
+local function magazine_fill_list(mags)
+	local parts, hidden = {}, 0
+	for i = 1, #(mags or {}) do
+		local mag = mags[i].mag
+		if is_owned(mag) then
+			local data = magazine_binder.get_data(mag:id())
+			if data and data.loaded then
+				if #parts < 8 then
+					local capacity = SYS_GetParam(2, data.section or mag:section(), "max_mag_size") or 0
+					parts[#parts + 1] = string.format("%d/%d", #data.loaded, capacity)
+				else
+					hidden = hidden + 1
+				end
+			end
+		end
+	end
+	local text = table.concat(parts, ", ")
+	if hidden > 0 then text = text .. string.format(" (+%d)", hidden) end
+	return text
+end
+
 local function queue_finish_report(queue, state)
 	if queue.is_weapon_refill then
 		return string.format(
@@ -1187,11 +1297,11 @@ local function queue_finish_report(queue, state)
 		)
 	elseif queue.operation == "balance" then
 		return string.format(
-			localized("Mags Autoload: %s; changed %d magazines (unloaded %d, loaded %d rounds)", "Mags Autoload: %s; zmieniono %d magazynkow (wyladowano %d, zaladowano %d naboi)"),
+			localized("Mags Autoload: %s; balanced magazines (unloaded %d, loaded %d rounds): %s", "Mags Autoload: %s; wyrownano magazynki (wyladowano %d, zaladowano %d naboi): %s"),
 			state,
-			queue.touched,
 			queue.unloaded_rounds or 0,
-			queue.total
+			queue.total,
+			magazine_fill_list(queue.mags)
 		)
 	elseif queue.operation == "unload_all" then
 		return string.format(
@@ -1202,17 +1312,18 @@ local function queue_finish_report(queue, state)
 		)
 	end
 	return string.format(
-		localized("Mags Autoload: %s, %d magazines, +%d rounds", "Mags Autoload: %s, magazynkow: %d, naboi: +%d"),
+		localized("Mags Autoload: %s; refilled magazines (+%d rounds): %s", "Mags Autoload: %s; doladowano magazynki (+%d naboi): %s"),
 		state,
-		queue.touched,
-		queue.total
+		queue.total,
+		magazine_fill_list(queue.mags)
 	)
 end
 
 local function account_active_queue_progress(queue)
 	if queue.aml_active then
 		local target = queue.aml_target_mag or queue.mags[queue.mag_index]
-		local mag_data = target and magazine_binder.get_data(target.mag:id())
+		if not target or not is_owned(target.mag) then return end
+		local mag_data = magazine_binder.get_data(target.mag:id())
 		local loaded = mag_data and mag_data.loaded and #mag_data.loaded or queue.aml_before
 		if queue.aml_phase == "unload" or queue.aml_phase == "balance_unload" then
 			local removed = math.max(0, queue.aml_before - loaded)
@@ -1301,7 +1412,7 @@ local function install_spinner_cancel_hook()
 			and tonumber(get_cfg("sprint_mode", DEFAULT_SPRINT_MODE)) == 1 then
 			return
 		end
-		if autoload_queue then
+		if autoload_queue and not autoload_queue.internal_interrupt then
 			finish_autoload(true, "spinner_cancelled", true)
 		end
 		return original_magload_interrupt(...)
@@ -1355,18 +1466,6 @@ local function begin_autoload(mags, boxes, delay, refresh_boxes, skipped, aml_dr
 		notify(message)
 	end
 	dbg("rozpoczeto ladowanie %s magazynkow po kolei", #mags)
-end
-
-local function find_ammo_box(boxes, ammo_section)
-	local list = boxes[ammo_section]
-	if not list then return nil end
-	for i = #list, 1, -1 do
-		local box = list[i]
-		if box:ammo_get_count() > 0 then
-			return box
-		end
-	end
-	return nil
 end
 
 local function weapon_refill_message(reason)
@@ -1633,7 +1732,7 @@ local function process_weapon_refill_session()
 		end
 		if replaced then magazines.inventory_refresh(2) end
 		local delay = get_mag_load_delay(mag)
-		if not delay or not find_ammo_box(boxes, target.ammo_section) then
+		if not delay or not ensure_target_ammo(target, boxes) then
 			session.phase = "restore"
 			session.restore_deadline = now + 3000
 			return
@@ -1863,7 +1962,7 @@ local function start_next_aml_magazine(queue)
 				else
 					target.needs_replace = false
 					local boxes = collect_ammo_boxes()
-					local box = find_ammo_box(boxes, target.ammo_section)
+					local box = ensure_target_ammo(target, boxes)
 					if box then
 						dbg("AML autoload mag=%s selected=%s box=%s", target.mag:id(), tostring(target.ammo_section), box:section())
 						queue.aml_before = #mag_data.loaded
@@ -2077,8 +2176,43 @@ local function process_balance_aml_unload(queue, plan, now)
 	end
 end
 
+local function ensure_non_aml_field_holster(queue)
+	if queue.aml_driver or queue.is_weapon_refill or inventory_open() then
+		return true
+	end
+	local actor = db.actor
+	if not actor then return true end
+	if actor:active_slot() ~= 0 then
+		if not queue.non_aml_holstered then
+			queue.restore_slot = queue.restore_slot or actor:active_slot()
+			queue.non_aml_holstered = true
+		end
+		actor:activate_slot(0)
+		return false
+	end
+	if actor:active_item() then
+		return false
+	end
+	queue.non_aml_holstered = true
+	return true
+end
+
+local function play_autoload_round_sound(queue)
+	local now = time_global()
+	if queue.last_sound_at and now - queue.last_sound_at < 120 then return end
+	queue.last_sound_at = now
+	utils_obj.play_sound("magazines\\ammo_load" .. math.random(1, 7))
+end
+
+local function get_mag_unload_delay(section)
+	local speed = tonumber(get_cfg("speed", DEFAULT_SPEED))
+	if not speed or speed <= 0 then speed = DEFAULT_SPEED end
+	return (magazines.get_mag_time(section, true) or 0.4) / speed
+end
+
 local function process_balance_round_unload(queue, plan, now)
 	local target = plan.target
+	if not ensure_non_aml_field_holster(queue) then return end
 	if not queue.round_unload_active then
 		queue.round_unload_active = true
 		queue.round_unload_index = 1
@@ -2112,10 +2246,11 @@ local function process_balance_round_unload(queue, plan, now)
 	utils_obj.play_sound("magazines\\ammo_load" .. math.random(1, 7))
 	magazines.inventory_refresh(2)
 
-	local delay = magazines.get_mag_time(target.section, true) or 0.4
-	queue.next_at = now + delay * 1000
+	queue.next_at = now + get_mag_unload_delay(target.section) * 1000
 	if queue.round_unload_index > #plan.sections then
+		queue.internal_interrupt = true
 		magazines.do_interrupt()
+		queue.internal_interrupt = false
 		queue.balance_action_started = false
 		queue.round_unload_active = false
 		queue.unload_index = queue.unload_index + 1
@@ -2250,34 +2385,6 @@ local function process_balance_settle(queue)
 	queue.load_index = 1
 	queue.next_at = time_global()
 	set_autoload_spinner(queue, queue.load_targets[1].mag)
-end
-
-local function ensure_non_aml_field_holster(queue)
-	if queue.aml_driver or queue.is_weapon_refill or inventory_open() then
-		return true
-	end
-	local actor = db.actor
-	if not actor then return true end
-	if actor:active_slot() ~= 0 then
-		if not queue.non_aml_holstered then
-			queue.restore_slot = queue.restore_slot or actor:active_slot()
-			queue.non_aml_holstered = true
-		end
-		actor:activate_slot(0)
-		return false
-	end
-	if actor:active_item() then
-		return false
-	end
-	queue.non_aml_holstered = true
-	return true
-end
-
-local function play_autoload_round_sound(queue)
-	local now = time_global()
-	if queue.last_sound_at and now - queue.last_sound_at < 120 then return end
-	queue.last_sound_at = now
-	utils_obj.play_sound("magazines\\ammo_load" .. math.random(1, 7))
 end
 
 local function process_balance_load(queue)
@@ -2576,6 +2683,7 @@ local function scan_non_loadout_magazines()
 			local mag_data = magazine_binder.get_data(id)
 			if not magazine_binder.is_carried_mag(id) and not seen[id] and mag_data and mag_data.loaded and #mag_data.loaded > 0 then
 				seen[id] = true
+				item_id(item)
 				mags[#mags + 1] = {mag = item}
 			end
 		end
@@ -2593,7 +2701,12 @@ local function start_unload_all()
 		return
 	end
 	local aml_driver = get_aml_driver()
-	if not aml_driver and not magazines.fast_unload_magazine then
+	if not aml_driver and not (
+		magazines.unload_one_round
+		and magazines.get_mag_time
+		and magazines.action_start_magload
+		and magazines.do_interrupt
+	) then
 		notify(localized("Mags Autoload: magazine unload API is unavailable", "Mags Autoload: API rozladowywania magazynkow jest niedostepne"))
 		return
 	end
@@ -2607,19 +2720,8 @@ local function start_unload_all()
 	})
 	notify(localized("Mags Autoload: unloading magazines outside the Loadout", "Mags Autoload: rozladowywanie magazynkow spoza Loadoutu"))
 
-	if not aml_driver then
-		for i = 1, #mags do
-			local mag_data = magazine_binder.get_data(mags[i].mag:id())
-			local count = mag_data and mag_data.loaded and #mag_data.loaded or 0
-			if count > 0 then
-				magazines.fast_unload_magazine(mags[i].mag)
-				autoload_queue.unloaded_rounds = autoload_queue.unloaded_rounds + count
-				autoload_queue.touched = autoload_queue.touched + 1
-			end
-		end
-		autoload_queue.total = autoload_queue.unloaded_rounds
-		magazines.inventory_refresh(2)
-		finish_autoload(false)
+	if aml_driver then
+		set_aml_autoload_speed(autoload_queue)
 	end
 end
 
@@ -2655,6 +2757,7 @@ local function process_standard_autoload_queue(queue)
 
 	local mag = target.mag
 	local before = loaded_round_count(mag)
+	ensure_target_ammo(target, queue.boxes)
 	local loaded, mag_full = top_up_one_round(mag, queue.boxes, target.ammo_section)
 	local added = math.max(0, loaded_round_count(mag) - before)
 	if loaded and added > 0 then
@@ -2688,22 +2791,90 @@ local function process_standard_autoload_queue(queue)
 		finish_autoload(true, "speed_error")
 		return
 	end
-	local wait = delay
-	local box_list = queue.boxes and queue.boxes[target.ammo_section]
-	if not box_list then
-		wait = 0
-	else
-		for i = 1, #box_list do
-			if (box_list[i]:ammo_get_count() or 0) > 0 then
-				wait = delay
-				break
-			end
-		end
-	end
+	local wait = ensure_target_ammo(target, queue.boxes) and delay or 0
 	queue.next_at = now + wait * 1000
 end
 
+local function process_standard_unload_queue(queue)
+	if not inventory_open()
+		and IsMoveState("mcSprint")
+		and tonumber(get_cfg("sprint_mode", DEFAULT_SPRINT_MODE)) ~= 1
+	then
+		finish_autoload(true, "sprint", true)
+		return
+	end
+	if not ensure_non_aml_field_holster(queue) then return end
+
+	local target = queue.mags[queue.mag_index]
+	if not target then
+		finish_autoload(false)
+		return
+	end
+	local mag_data = magazine_binder.get_data(target.mag:id())
+	local before = mag_data and mag_data.loaded and #mag_data.loaded or 0
+	local section = (mag_data and mag_data.section) or target.mag:section()
+	local now = time_global()
+
+	if not queue.round_unload_active then
+		if before == 0 then
+			queue.mag_index = queue.mag_index + 1
+			return
+		end
+		magazines.action_start_magload()
+		queue.round_unload_active = true
+		set_autoload_spinner(queue, target.mag, true)
+		queue.next_at = now + get_mag_unload_delay(section) * 1000
+		return
+	end
+	if magazines.action_in_progress and not magazines.action_in_progress() then
+		finish_autoload(true, "action", true)
+		return
+	end
+	if now < queue.next_at then return end
+
+	magazines.unload_one_round(target.mag, true)
+	local after = loaded_round_count(target.mag)
+	if after >= before then
+		finish_autoload(true, "action", true)
+		return
+	end
+	queue.unloaded_rounds = queue.unloaded_rounds + before - after
+	play_autoload_round_sound(queue)
+	if inventory_open() then
+		magazines.inventory_refresh(2)
+	end
+	if after == 0 then
+		queue.touched = queue.touched + 1
+		queue.mag_index = queue.mag_index + 1
+		queue.internal_interrupt = true
+		magazines.do_interrupt()
+		queue.internal_interrupt = false
+		queue.round_unload_active = false
+		if not queue.mags[queue.mag_index] then
+			finish_autoload(false)
+		end
+		return
+	end
+	queue.next_at = now + get_mag_unload_delay(section) * 1000
+end
+
+local function queue_mags_owned(queue)
+	if queue.operation == "balance" then
+		-- plan balansowania zalezy od wszystkich magazynkow
+		for i = 1, #queue.mags do
+			if not is_owned(queue.mags[i].mag) then return false end
+		end
+		return true
+	end
+	local target = queue.mags[queue.mag_index]
+	return target == nil or is_owned(target.mag)
+end
+
 local function process_active_autoload_queue(queue)
+	if not queue_mags_owned(queue) then
+		finish_autoload(true, "item_gone", true)
+		return
+	end
 	if not queue.is_weapon_refill and not inventory_open() and not queue_can_continue_in_field(queue) then
 		finish_autoload(true, "closed", true)
 		return
@@ -2712,7 +2883,11 @@ local function process_active_autoload_queue(queue)
 		process_balance_queue(queue)
 		return
 	elseif queue.operation == "unload_all" then
-		process_queue_unload(queue)
+		if queue.aml_driver then
+			process_queue_unload(queue)
+		else
+			process_standard_unload_queue(queue)
+		end
 		return
 	end
 	if queue.aml_driver then
@@ -2987,7 +3162,6 @@ end
 
 -- Ostatnia bron/przedmiot w rekach (zapamietywane, gdy cos jest wyciagniete)
 local last_active_slot = nil
-local pending_weapon_restore = nil
 local WEAPON_RESTORE_DELAY = 250   -- ms: dajemy grze szanse wyciagnac bron samej
 
 local function track_weapon_state()
@@ -3213,6 +3387,12 @@ function on_update()
 		trace_last = nil
 	end
 	if not autoload_queue and not pending_autoload_start and not weapon_refill_session and not inventory_open() then
+		for key in pairs(handled_keys) do
+			if (key_state(key) or 0) == 0 then
+				handled_keys[key] = nil
+				poll_states[key] = false
+			end
+		end
 		return
 	end
 	install_field_queue_hooks()

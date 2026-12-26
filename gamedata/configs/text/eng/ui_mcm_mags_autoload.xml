@@ -100,7 +100,7 @@
 		<text>Balancing hotkey</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_key_mode_desc">
-		<text>Choose whether balancing uses the regular Autoload key or its own key.</text>
+		<text>Choose whether balancing uses the regular Autoload key or its own key. With the shared key, balancing REPLACES regular Autoload, and the load order and marked-ammo conflict settings are not used.</text>
 	</string>
 	<string id="ui_mcm_lst_balance_same_key">
 		<text>Use Autoload key</text>
@@ -118,19 +118,19 @@
 		<text>Mix compatible ammo types while balancing</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_mix_desc">
-		<text>Off by default: balance exact ammo groups separately and respect magazine marks. On: prefer the magazine's dominant loaded ammo; use other compatible types only when it runs out, regardless of magazine marks. Balancing also applies this option: when enabled, compatible ammo types are mixed during balancing as well.</text>
+		<text>Balancing only. Off by default: balance exact ammo groups separately and respect magazine marks. On: compatible ammo types are mixed; the preferred ammo is used first and other types only when it runs out, regardless of marks.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_continue_field">
-		<text>Continue the queue after closing inventory (AML)</text>
+		<text>Continue the queue after closing inventory</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_continue_field_desc">
-		<text>When a compatible Animated Magazine Loading driver is active and Mags Reloaded Field Loading is enabled, let autoload, unload and balancing continue after closing inventory. The queue stops only on a player command: pressing fire, drawing a weapon, jumping, or using an item (medkit, food, drink...). Sprinting follows the setting below. Enabled by default; it only takes effect when AML is detected.</text>
+		<text>Let autoload, unload and balancing continue after closing inventory. With a compatible Animated Magazine Loading driver, Mags Reloaded Field Loading must also be enabled. The queue stops on a player command: pressing fire, drawing a weapon, jumping, or using an item (medkit, food, drink...). Sprinting follows the setting below. Enabled by default.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_enabled">
-		<text>Use without opening the inventory (AML)</text>
+		<text>Use without opening the inventory</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_enabled_desc">
-		<text>Start Autoload, Balancing and Unloading straight from the game with the inventory closed, using the same keys you use in the inventory. Needs AML and 'Continue the queue after closing inventory (AML)'. Off by default.</text>
+		<text>Start Autoload, Balancing and Unloading straight from the game with the inventory closed, using the same keys you use in the inventory. Needs 'Continue the queue after closing inventory'. Works with or without AML; with AML, Mags Reloaded Field Loading must be enabled. Off by default.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_modifier">
 		<text>Key combination outside the inventory</text>
@@ -211,7 +211,7 @@
 		<text>Marked magazine ammo conflict</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_marked_mode_desc">
-		<text>Applies only to marked magazines. Skip leaves mags with a different ammo class untouched. Mix adds the marked class alongside existing rounds. Replace returns current rounds to inventory, then loads the marked class.</text>
+		<text>Applies only to marked magazines, when loading (Autoload and weapon refill). Skip leaves mags with a different ammo class untouched. Mix keeps existing rounds, loads the marked class first and, when it runs out, other compatible ammo. Replace returns current rounds to inventory, then loads the marked class.</text>
 	</string>
 	<string id="ui_mcm_lst_skip_conflict">
 		<text>Skip conflicting magazines</text>
