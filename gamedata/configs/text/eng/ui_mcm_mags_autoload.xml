@@ -63,11 +63,32 @@
 	<string id="ui_mcm_mags_autoload_weapon_refill_quick_insert_desc">
 		<text>When enabled, after refilling and drawing the weapon, the magazine is inserted directly with a click sound instead of playing the weapon's full reload animation (avoids pulling the magazine a second time).</text>
 	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_ammo_fallback">
+		<text>Fallback to other compatible ammo on refill</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_ammo_fallback_desc">
+		<text>For unmarked magazines in the active weapon: if the current ammo type runs out (or the magazine is empty), automatically use the most abundant compatible ammo in inventory instead of cancelling.</text>
+	</string>
 	<string id="ui_mcm_mags_autoload_speed">
 		<text>Autoload speed multiplier</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_speed_desc">
 		<text>Range: 0.25-5.00. Without AML, 1.00 uses Mags Reloaded's load delay. With AML (Animated Magazine Loading), animation speed is capped at 2.0. Adjust its base speed in Mags Reloaded MCM > AML Load Animation Speed; values above 2.00 here cannot exceed AML's cap.</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_load_order">
+		<text>Loadout magazine loading order</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_load_order_desc">
+		<text>Choose the order in which Loadout magazines are topped up: default (by ID), almost full first (fastest ready magazine), or emptiest first.</text>
+	</string>
+	<string id="ui_mcm_lst_order_default">
+		<text>Default (by ID)</text>
+	</string>
+	<string id="ui_mcm_lst_order_fullest_first">
+		<text>Almost full first</text>
+	</string>
+	<string id="ui_mcm_lst_order_emptiest_first">
+		<text>Emptiest first</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_enabled">
 		<text>Enable magazine ammo balancing</text>

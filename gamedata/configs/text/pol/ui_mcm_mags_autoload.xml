@@ -63,11 +63,32 @@
 	<string id="ui_mcm_mags_autoload_weapon_refill_quick_insert_desc">
 		<text>Po w&#322;&#261;czeniu, po do&#322;adowaniu magazynka i wyci&#261;gni&#281;ciu broni, magazynek zostaje wpi&#281;ty bezpo&#347;rednio z d&#378;wi&#281;kiem klikni&#281;cia zamiast odgrywania pe&#322;nej animacji prze&#322;adowania broni (eliminuje drugie wyci&#261;ganie magazynka).</text>
 	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_ammo_fallback">
+		<text>U&#380;yj innej zgodnej amunicji przy braku obecnej</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_weapon_refill_ammo_fallback_desc">
+		<text>Dla nieoznaczonych magazynk&#243;w w aktywnej broni: je&#347;li sko&#324;czy&#322; si&#281; dotychczasowy typ amunicji (lub magazynek jest pusty), automatycznie dobiera najliczniejsz&#261; zgodn&#261; amunicj&#281; z ekwipunku zamiast przerywa&#263;.</text>
+	</string>
 	<string id="ui_mcm_mags_autoload_speed">
 		<text>Mno&#380;nik pr&#281;dko&#347;ci auto&#322;adowania</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_speed_desc">
 		<text>Zakres: 0.25-5.00. Bez AML warto&#347;&#263; 1.00 u&#380;ywa op&#243;&#378;nienia Mags Reloaded. Przy w&#322;&#261;czonym AML (Animated Magazine Loading) pr&#281;dko&#347;&#263; animacji jest ograniczona do 2.0. Ustaw pr&#281;dko&#347;&#263; bazow&#261; w MCM Mags Reloaded &gt; AML Load Animation Speed; warto&#347;ci powy&#380;ej 2.00 w tym suwaku nie przekrocz&#261; limitu AML.</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_load_order">
+		<text>Kolejno&#347;&#263; &#322;adowania magazynk&#243;w Loadoutu</text>
+	</string>
+	<string id="ui_mcm_mags_autoload_load_order_desc">
+		<text>Wybierz kolejno&#347;&#263; uzupe&#322;niania magazynk&#243;w Loadoutu: domy&#347;lna (po ID), najpierw prawie pe&#322;ne (najszybciej gotowy magazynek) lub najpierw najbardziej puste.</text>
+	</string>
+	<string id="ui_mcm_lst_order_default">
+		<text>Domy&#347;lna (po ID)</text>
+	</string>
+	<string id="ui_mcm_lst_order_fullest_first">
+		<text>Najpierw prawie pe&#322;ne</text>
+	</string>
+	<string id="ui_mcm_lst_order_emptiest_first">
+		<text>Najpierw najbardziej puste</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_balance_enabled">
 		<text>W&#322;&#261;cz r&#243;wnowa&#380;enie amunicji</text>
