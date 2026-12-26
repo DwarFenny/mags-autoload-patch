@@ -48,9 +48,13 @@ class BalancePlanningTests(unittest.TestCase):
             priler_ammo_classifier = {
                 in_group = function(section, mark) return section == mark end
             }
+            compatible_by_section = {}
             magazine_binder = {
                 get_data = function(id) return weapon_data[id] end,
-                get_magazine_caliber = function(weapon) return weapon.compatible end
+                get_magazine_caliber = function(weapon)
+                    if type(weapon) == "string" then return compatible_by_section[weapon] end
+                    return weapon.compatible
+                end
             }
             mag_marks = { get_mark = function() return nil end }
             ui_mcm = {
@@ -60,22 +64,38 @@ class BalancePlanningTests(unittest.TestCase):
                     end
                 end
             }
+            objects_by_id = {}
+            db = { actor = { id = function() return 0 end } }
+            function db.actor:id() return 0 end
+            level = {
+                object_by_id = function(id) return objects_by_id[id] end
+            }
+
             function make_refill_weapon(id, data, compatible)
                 local weapon = { value = id, compatible = compatible }
                 function weapon:id() return self.value end
+                function weapon:parent() return db.actor end
                 weapon_data[id] = data
+                if data.section then compatible_by_section[data.section] = compatible end
+                objects_by_id[id] = weapon
                 return weapon
             end
 
             function make_mag(id, capacity, rounds)
                 local mag = { value = id }
                 function mag:id() return self.value end
+                objects_by_id[id] = mag
                 return { mag = mag, capacity = capacity, rounds = rounds }
             end
 
+            next_box_id = 1000
             function make_box(count)
-                local box = { count = count }
+                local box = { count = count, value = next_box_id }
+                next_box_id = next_box_id + 1
+                function box:id() return self.value end
                 function box:ammo_get_count() return self.count end
+                function box:parent() return db.actor end
+                objects_by_id[box.value] = box
                 return box
             end
 
@@ -361,7 +381,7 @@ class AutoloadQueueTests(unittest.TestCase):
         self.lua.execute(
             """
             DIK_keys = {
-                DIK_B = 48, DIK_N = 49, DIK_C = 50, DIK_K = 37,
+                DIK_B = 48, DIK_N = 49, DIK_C = 50, DIK_K = 37, DIK_L = 37,
                 DIK_LMENU = 56, DIK_LCONTROL = 29, DIK_LSHIFT = 42,
                 DIK_RMENU = 184, DIK_RCONTROL = 157, DIK_RSHIFT = 54
             }
@@ -383,6 +403,7 @@ class AutoloadQueueTests(unittest.TestCase):
             function set_key_state(key, value) key_states[key] = value end
             function alife_object(id) return { value = id } end
             function alife_release(item) released_objects[item.value] = true end
+            function IsMoveState() return false end
             function IsAmmo(item) return item.kind == "ammo" end
             function IsWeapon(item) return item.kind == "weapon" end
             function SYS_GetParam(_, section, name)
@@ -418,10 +439,13 @@ class AutoloadQueueTests(unittest.TestCase):
                         for i = 1, #inventory do callback(self, inventory[i]) end
                     end,
                     active_item = function() return nil end,
-                    active_slot = function() return nil end,
+                    active_slot = function() return 0 end,
+                    activate_slot = function() end,
                     alive = function() return true end
                 }
             }
+            function db.actor:id() return 0 end
+            level = { object_by_id = function(id) return items_by_id[id] end }
             actor_menu = {
                 get_last_mode = function() return inventory_mode end,
                 set_msg = function(_, message)
@@ -440,6 +464,7 @@ class AutoloadQueueTests(unittest.TestCase):
                 }
                 function mag:id() return self.value end
                 function mag:section() return self.magazine_section end
+                function mag:parent() return db.actor end
                 items_by_id[id] = mag
                 inventory[#inventory + 1] = mag
                 return mag
@@ -451,6 +476,7 @@ class AutoloadQueueTests(unittest.TestCase):
                 function box:section() return self.ammo_section end
                 function box:ammo_get_count() return self.count end
                 function box:ammo_set_count(value) self.count = value end
+                function box:parent() return db.actor end
                 items_by_id[id] = box
                 inventory[#inventory + 1] = box
                 return box
@@ -519,6 +545,7 @@ class AutoloadQueueTests(unittest.TestCase):
                 }
                 function magazine:id() return self.value end
                 function magazine:section() return self.magazine_section end
+                function magazine:parent() return db.actor end
                 items_by_id[11] = magazine
                 inventory[#inventory + 1] = magazine
                 current_weapon.data = { section = "no_mag", loaded = {}, is_weapon = true }
@@ -557,7 +584,7 @@ class AutoloadQueueTests(unittest.TestCase):
         self.assertFalse(self.api.queue_active())
         self.assertIsNone(self.lua.globals().items_by_id[11])
 
-    def test_immersive_check_waits_for_idle_weapon_and_check_animation(self):
+    def test_immersive_check_blocks_eject_until_check_window_ends(self):
         self.lua.execute(
             """
             local weapon = {
@@ -571,6 +598,7 @@ class AutoloadQueueTests(unittest.TestCase):
             function weapon:section() return self.weapon_section end
             function weapon:get_state() return self.state end
             function weapon:switch_state(value) self.state = value end
+            function weapon:parent() return db.actor end
             active_weapon = weapon
             active_slot = 4
             items_by_id[20] = weapon
@@ -609,25 +637,22 @@ class AutoloadQueueTests(unittest.TestCase):
 
         self.api.on_key_press(37)
         self.api.on_update()
-        self.assertEqual(self.lua.globals().ammo_check_calls, 0)
+        self.assertEqual(self.lua.globals().ammo_check_calls, 1)
+        self.assertEqual(self.lua.globals().eject_calls or 0, 0)
 
-        self.lua.execute("items_by_id[20].state = 0")
         self.lua.globals().set_clock(10)
         self.api.on_update()
-        self.assertEqual(
-            self.lua.globals().ammo_check_calls,
-            1,
-            f"messages={list(self.lua.globals().ui_messages.values())}, "
-            f"weapon_state={self.lua.globals().items_by_id[20]['state']}",
-        )
+        self.assertEqual(self.lua.globals().ammo_check_calls, 1)
 
-        self.lua.globals().set_clock(99)
+        self.lua.globals().set_clock(1099)
         self.api.on_update()
         self.assertEqual(self.lua.globals().eject_calls or 0, 0)
 
-        self.lua.globals().set_clock(100)
+        self.lua.globals().set_clock(1100)
         self.api.on_update()
         self.assertEqual(self.lua.globals().eject_calls or 0, 0)
+        self.api.on_update()
+        self.assertEqual(self.lua.globals().eject_calls, 1)
 
     def test_repressing_autoload_key_cancels_active_queue(self):
         mag = self.lua.globals().make_test_mag(
@@ -647,8 +672,8 @@ class AutoloadQueueTests(unittest.TestCase):
         self.api.on_key_press(48)
 
         self.assertFalse(self.api.queue_active())
-        self.assertEqual(len(mag["data"]["loaded"]), 1)
-        self.assertEqual(ammo["count"], 2)
+        self.assertEqual(len(mag["data"]["loaded"]), 2)
+        self.assertEqual(ammo["count"], 1)
         messages = self.lua.globals().ui_messages
         self.assertIn("cancelled by key", messages[len(messages)])
 
@@ -685,7 +710,7 @@ class AutoloadQueueTests(unittest.TestCase):
         self.assertEqual(ammo["count"], 1)
         self.assertFalse(self.api.queue_active())
 
-    def test_non_aml_queue_stops_when_inventory_closes(self):
+    def test_non_aml_queue_continues_after_inventory_closes(self):
         mag = self.lua.globals().make_test_mag(
             1, "test_mag", self.lua.table_from(["fmj"])
         )
@@ -695,10 +720,15 @@ class AutoloadQueueTests(unittest.TestCase):
         self.lua.globals().set_inventory_mode(0)
         self.lua.globals().set_clock(100)
         self.api.on_update()
+        self.assertTrue(self.api.queue_active())
+        self.assertEqual(len(mag["data"]["loaded"]), 2)
+
+        self.lua.globals().set_clock(200)
+        self.api.on_update()
 
         self.assertFalse(self.api.queue_active())
-        self.assertEqual(len(mag["data"]["loaded"]), 1)
-        self.assertEqual(ammo["count"], 2)
+        self.assertEqual(len(mag["data"]["loaded"]), 3)
+        self.assertTrue(self.lua.globals().released_objects[ammo["value"]])
 
     def test_autoload_waits_for_current_magazine_action_before_starting(self):
         mag = self.lua.globals().make_test_mag(
@@ -843,7 +873,8 @@ class AutoloadQueueTests(unittest.TestCase):
         self.assertEqual(self.lua.globals().aml_interrupts, 1)
         self.assertEqual(len(self.lua.globals().aml_speed_calls), 2)
         messages = self.lua.globals().ui_messages
-        self.assertIn("cancelled by key, 1 magazines, +1 rounds", messages[len(messages)])
+        self.assertIn("cancelled by key", messages[len(messages)])
+        self.assertIn("(+1 rounds): 2/3", messages[len(messages)])
 
     def test_aml_queue_resumes_after_transient_field_action_interruption(self):
         mag = self.lua.globals().make_test_mag(
@@ -1108,19 +1139,29 @@ class AutoloadQueueTests(unittest.TestCase):
         self.lua.execute(
             """
             magazine_binder.is_carried_mag = function(id) return id == 1 end
-            fast_unload_calls = {}
-            magazines.fast_unload_magazine = function(mag)
-                fast_unload_calls[#fast_unload_calls + 1] = mag:id()
-                magazine_binder.get_data(mag:id()).loaded = {}
+            magazine_action_active = false
+            magazines.action_in_progress = function() return magazine_action_active end
+            magazines.get_mag_time = function() return 0.1 end
+            magazines.action_start_magload = function() magazine_action_active = true end
+            magazines.do_interrupt = function() magazine_action_active = false end
+            unload_calls = {}
+            magazines.unload_one_round = function(mag)
+                unload_calls[#unload_calls + 1] = mag:id()
+                local data = magazine_binder.get_data(mag:id())
+                table.remove(data.loaded)
             end
             """
         )
 
         self.api.start_unload_all()
+        self.assertTrue(self.api.queue_active())
+        for timestamp in (0, 100, 200):
+            self.lua.globals().set_clock(timestamp)
+            self.api.on_update()
 
         self.assertEqual(len(loadout_mag["data"]["loaded"]), 1)
         self.assertEqual(len(spare_mag["data"]["loaded"]), 0)
-        self.assertEqual(list(self.lua.globals().fast_unload_calls.values()), [2])
+        self.assertEqual(list(self.lua.globals().unload_calls.values()), [2, 2])
         self.assertFalse(self.api.queue_active())
         messages = self.lua.globals().ui_messages
         self.assertIn("unloaded 1 magazines, 2 rounds", messages[len(messages)])
