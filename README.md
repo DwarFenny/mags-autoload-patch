@@ -28,10 +28,10 @@ Reloaded and, optionally, Animated Magazine Loading (AML).
 **Requires** GAMMA Mags Reloaded by Priler and it's requirements.
 
 Links: 
-https://github.com/Priler/GAMMA-Mags-Reloaded <- Hard Requirement without this mod will not work!
-https://github.com/Verdatim25/Dynamic-Reload-Speeds
-https://www.moddb.com/addons/ammocheck-enhanced
-https://www.moddb.com/mods/stalker-anomaly/addons/animated-magazine-loading-beta
+- https://github.com/Priler/GAMMA-Mags-Reloaded <- Hard Requirement without this mod will not work!
+- https://github.com/Verdatim25/Dynamic-Reload-Speeds
+- https://www.moddb.com/addons/ammocheck-enhanced
+- https://www.moddb.com/mods/stalker-anomaly/addons/animated-magazine-loading-beta
 
 ### Settings and troubleshooting
 
