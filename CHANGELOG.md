@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+## v0.4.0-rc.4
+
+- Custom spinner (used with the original Mags Reloaded host) now supports
+  click-to-cancel like the Priler fork: manual loading and unloading show the
+  spinner on the magazine, hovering the magazine shows a cancel X and turns the
+  spinner red, and a left click cancels the action. The Mags Reloaded
+  `Cancel on click` option is respected when it exists.
+
+- Added a FOMOD installer. Page 1 chooses the compatible magazine mod: Mags
+  Reloaded by Priler (default), Mags Reloaded (original by Andtheherois), or
+  Mags Redux (placeholder option; compatibility is not implemented yet). Page 2
+  chooses the spinner: Original Spinner by Priler (default for Priler), Custom
+  Spinner, or No spinner (available for every host).
+- Custom spinner files now live in a separate installer payload, so the Priler
+  spinner option keeps Priler's own files. No spinner installs a stub
+  `mag_load_spinner.script` that disables the spinner on every host.
+- MCM text now states clearly that field mode (loading and unloading without
+  opening the inventory) works with or without AML. README updated the same way.
+- FOMOD descriptions now list the links to both Mags Reloaded versions (Priler
+  fork and Andtheherois original) and the recommended or optional mods, with a
+  short explanation of which host to install and what each extra mod does.
+
 ## v0.4.0-rc.3
 
 - Added compatibility with the original GAMMA Mags Reloaded 1.05 by

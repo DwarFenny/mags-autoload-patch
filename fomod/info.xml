@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fomod>
+  <Name>Mags Autoload</Name>
+  <Author>Fennu</Author>
+  <Version>0.4.0-rc.4</Version>
+  <Description>One-key magazine management for GAMMA Mags Reloaded. Includes a placeholder compatibility option for Mags Redux.</Description>
+</fomod>

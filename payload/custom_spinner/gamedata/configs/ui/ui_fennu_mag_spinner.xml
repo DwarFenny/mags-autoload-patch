@@ -7,6 +7,10 @@
     <mag_gauge x="0" y="0" width="36" height="36" stretch="1">
         <texture>ui\fennu_load\gauge_atlas</texture>
     </mag_gauge>
+    <!-- Cancel "X" shown on a loading magazine while the mouse hovers it -->
+    <mag_cross x="0" y="0" width="16" height="16" stretch="1">
+        <texture>ui\fennu_load\cross</texture>
+    </mag_cross>
     <mag_load_text x="0" y="0" width="220" height="26" stretch="1">
         <text align="c" complex_mode="0" font="letterica18" r="255" g="200" b="70" a="255"></text>
     </mag_load_text>

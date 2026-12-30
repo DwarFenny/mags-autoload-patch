@@ -131,7 +131,12 @@ local function clear_host_state()
     HOST.capacity = nil
 end
 
+local manual_spinner_id = nil
+local manual_spinner_unload = false
+
 local function reset_spinner()
+    manual_spinner_id = nil
+    manual_spinner_unload = false
     if mag_load_spinner and mag_load_spinner.clear_all then
         mag_load_spinner.clear_all()
     end
@@ -141,6 +146,29 @@ local function spinner_begin(id, is_unload)
     if mag_load_spinner and mag_load_spinner.begin then
         mag_load_spinner.begin(id, is_unload and true or false)
     end
+end
+
+local function finish_manual_spinner()
+    if manual_spinner_id and mag_load_spinner and mag_load_spinner.finish then
+        mag_load_spinner.finish(manual_spinner_id)
+    end
+    manual_spinner_id = nil
+    manual_spinner_unload = false
+end
+
+local function begin_manual_spinner(magazine, is_unload)
+    local id = magazine and magazine.id and magazine:id()
+    if not id then
+        return
+    end
+    is_unload = is_unload and true or false
+    if manual_spinner_id == id and manual_spinner_unload == is_unload then
+        return
+    end
+    finish_manual_spinner()
+    manual_spinner_id = id
+    manual_spinner_unload = is_unload
+    spinner_begin(id, is_unload)
 end
 
 local function driver_claim(magazine, is_unload, capacity, delay)
@@ -366,6 +394,41 @@ local function install()
         end
         return orig.action_in_progress and orig.action_in_progress(...) or false
     end
+
+    -- The original host has no spinner of its own. Show our spinner during its
+    -- manual load/unload loop so a click on the magazine cancels the action.
+    local orig_load_magazine = magazines.load_magazine
+    if orig_load_magazine then
+        magazines.load_magazine = function(magazine, ...)
+            if HOST.active then
+                return orig_load_magazine(magazine, ...)
+            end
+            if magazines.action_in_progress and magazines.action_in_progress() then
+                begin_manual_spinner(magazine, false)
+            end
+            local done = orig_load_magazine(magazine, ...)
+            if done then
+                finish_manual_spinner()
+            end
+            return done
+        end
+    end
+    local orig_unload_magazine = magazines.unload_magazine
+    if orig_unload_magazine then
+        magazines.unload_magazine = function(magazine, ...)
+            if HOST.active then
+                return orig_unload_magazine(magazine, ...)
+            end
+            if magazines.action_in_progress and magazines.action_in_progress() then
+                begin_manual_spinner(magazine, true)
+            end
+            local done = orig_unload_magazine(magazine, ...)
+            if done then
+                finish_manual_spinner()
+            end
+            return done
+        end
+    end
     magazines.action_start_magload = function(...)
         if orig.action_start_magload then
             return orig.action_start_magload(...)
@@ -394,6 +457,9 @@ local function install()
         if HOST.active then
             magazines.do_interrupt()
             return
+        end
+        if manual_spinner_id then
+            finish_manual_spinner()
         end
         if orig.do_interrupt_magload then
             return orig.do_interrupt_magload(...)

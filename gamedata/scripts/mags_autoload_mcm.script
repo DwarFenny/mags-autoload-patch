@@ -1,5 +1,5 @@
 --[[
-    mags_autoload_mcm.script  (v0.4.0-rc.3)
+    mags_autoload_mcm.script  (v0.4.0-rc.4)
     Addon do GAMMA Mags Reloaded.
 
     Skanuje ekwipunek jednorazowo i po kolei uzupelnia magazynki Loadoutu.
@@ -10,7 +10,7 @@
 ]]
 
 -- znacznik: pojawi sie w logu przy ladowaniu skryptu (zawsze, niezaleznie od debug)
-printf("[mags_autoload] script file loaded (v0.4.0-rc.3, mags_autoload_mcm)")
+printf("[mags_autoload] script file loaded (v0.4.0-rc.4, mags_autoload_mcm)")
 
 -- Konfiguracja przez MCM: Opcje -> MCM -> Mags Autoload
 -- Jesli MCM nie jest zaladowany, uzywane sa wartosci domyslne ponizej.
@@ -32,7 +32,7 @@ local DEFAULT_MARKED_MODE = 0
 local DEFAULT_LANGUAGE = 0
 local DEFAULT_REPORT_MODE = 0    -- 0 wylaczone, 1 tylko najwazniejsze, 2 pelne
 local DEFAULT_SPRINT_MODE = 0
-local DEFAULT_FIELD_ENABLED = false  -- start operacji bez otwierania ekwipunku (wymaga AML)
+local DEFAULT_FIELD_ENABLED = false  -- start operacji bez otwierania ekwipunku (dziala z AML i bez AML)
 local DEFAULT_FIELD_MODIFIER = 1     -- 0 sam klawisz, 1 Alt, 2 Ctrl, 3 Shift, 4 wlasny klawisz
 local DEFAULT_FIELD_MODIFIER_KEY = DIK_keys.DIK_LMENU
 local DEFAULT_STEP_GAP = 0           -- ms przerwy miedzy sesjami magazynkow przy balansowaniu (autoload: zawsze 0)
@@ -3100,7 +3100,7 @@ local function trigger_operation(key)
 	return nil
 end
 
--- ===== Start bez otwierania ekwipunku (tryb terenowy, tylko AML) =====
+-- ===== Start bez otwierania ekwipunku (tryb terenowy, dziala z AML i bez AML) =====
 local FIELD_MODIFIER_LEFT = { DIK_keys.DIK_LMENU, DIK_keys.DIK_LCONTROL, DIK_keys.DIK_LSHIFT }
 local FIELD_MODIFIER_RIGHT = { DIK_keys.DIK_RMENU, DIK_keys.DIK_RCONTROL, DIK_keys.DIK_RSHIFT }
 

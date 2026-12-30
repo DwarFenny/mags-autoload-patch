@@ -22,6 +22,9 @@ local SPINNER_META = { fps = 26, frames = 13, cols = 4, rows = 4, tile = 128 }
 local GAUGE_META = { frames = 64, cols = 8, rows = 8, tile = 128 }
 local SPINNER_TEX = "ui\\fennu_load\\spinner_atlas"
 local GAUGE_TEX = "ui\\fennu_load\\gauge_atlas"
+local CROSS_TEX = "ui\\fennu_load\\cross"
+local HOVER_FADE_MS = 250
+local hover_fade_prev_tg = nil
 
 local spinner_xml = nil
 local function get_xml()
@@ -106,6 +109,70 @@ end
 
 local function gauge_frame(pct)
     return math.floor(pct * (GAUGE_META.frames - 1) + 0.5)
+end
+
+local function cancel_on()
+    return cfg("cancel_click_enable") ~= false
+end
+
+local function smooth(p)
+    if p < 0 then
+        p = 0
+    elseif p > 1 then
+        p = 1
+    end
+    return p * p * (3 - 2 * p)
+end
+
+local function step_hover(cur, target, dt)
+    local d = dt / HOVER_FADE_MS
+    if cur < target then
+        return math.min(target, cur + d)
+    end
+    if cur > target then
+        return math.max(target, cur - d)
+    end
+    return cur
+end
+
+local function apply_hover(ci, h)
+    local e = smooth(h)
+    local g = math.floor(255 * (1 - e))
+    if ci.__fennu_spin then
+        ci.__fennu_spin:SetTextureColor(GetARGB(spinner_alpha(), 255, g, g))
+    end
+    if ci.__fennu_gauge then
+        ci.__fennu_gauge:SetTextureColor(GetARGB(gauge_alpha(), 255, g, g))
+    end
+    if ci.__fennu_cross then
+        if e <= 0 then
+            ci.__fennu_cross:Show(false)
+        else
+            ci.__fennu_cross:Show(true)
+            ci.__fennu_cross:SetTextureColor(GetARGB(math.floor(spinner_alpha() * e), 255, 255, 255))
+        end
+    end
+end
+
+local function make_cross(ico)
+    if not ico then return nil end
+    local xml = get_xml()
+    if not xml then return nil end
+    local cr = xml:InitStatic("mag_cross", ico)
+    if not cr then return nil end
+
+    cr:InitTexture(CROSS_TEX)
+    local iw, ih = ico:GetWidth(), ico:GetHeight()
+    local sz = math.min(spinner_size(), math.min(iw, ih))
+    if sz < 16 then sz = math.min(iw, ih) end
+    sz = sz * 0.62
+    local cw = sz * aspect_correction()
+    cr:SetWndSize(vector2():set(cw, sz))
+    cr:SetWndPos(vector2():set((iw - cw) / 2, (ih - sz) / 2))
+    cr:SetStretchTexture(true)
+    cr:SetTextureColor(GetARGB(spinner_alpha(), 255, 255, 255))
+    cr:Show(false)
+    return cr
 end
 
 local function make_spinner(ico)
@@ -310,6 +377,15 @@ local function tick_impl()
 
     local f_load = atlas_frame(SPINNER_META, 1)
     local f_unload = atlas_frame(SPINNER_META, UNLOAD_SPEED_MULT)
+    local tg = time_global()
+    local dt = hover_fade_prev_tg and (tg - hover_fade_prev_tg) or 16
+    hover_fade_prev_tg = tg
+    if dt < 0 then
+        dt = 0
+    elseif dt > 100 then
+        dt = 100
+    end
+    local can_cancel = cancel_on()
 
     local m = GetActorMenu and GetActorMenu()
     if m and m:IsShown() then
@@ -322,8 +398,26 @@ local function tick_impl()
                     local ci = cc.cell[i]
                     if ci and ci.ID then
                         local cid = tonumber(ci.ID)
-                        if cid and active[cid] and ci.__fennu_spin then
-                            set_frame(ci.__fennu_spin, SPINNER_META, unloading[cid] and f_unload or f_load)
+                        if cid and active[cid] then
+                            if ci.__fennu_spin then
+                                set_frame(ci.__fennu_spin, SPINNER_META, unloading[cid] and f_unload or f_load)
+                            end
+                            if can_cancel then
+                                if not ci.__fennu_cross then
+                                    ci.__fennu_cross = make_cross(ci.ico)
+                                end
+                                local target = 0
+                                if ci.ico and ci.ico.IsCursorOverWindow and ci.ico:IsCursorOverWindow() then
+                                    target = 1
+                                end
+                                local h = step_hover(hover_fade[cid] or 0, target, dt)
+                                hover_fade[cid] = h
+                                apply_hover(ci, h)
+                            elseif ci.__fennu_cross then
+                                ci.__fennu_cross:Show(false)
+                                ci.__fennu_cross = nil
+                                hover_fade[cid] = nil
+                            end
                         end
                     end
                 end
@@ -387,18 +481,29 @@ local function install_hooks()
         function utils_ui.UICellContainer:OnKeyboard(dik, keyboard_action)
             if dik == DIK_keys.MOUSE_1
                 and keyboard_action == ui_events.WINDOW_KEY_PRESSED
+                and cancel_on()
                 and watched_bags[self.ID]
                 and next(active)
                 and self.hover and self.hover.idx then
                 local ci = self.cell[self.hover.idx]
                 local id = ci and ci.ID and tonumber(ci.ID)
-                if id and active[id] and magazines and magazines.do_interrupt_magload then
-                    if magazines.vet_next_magload_cancel then
-                        magazines.vet_next_magload_cancel()
+                if id and active[id] then
+                    if magazines and magazines.do_interrupt_magload then
+                        if magazines.vet_next_magload_cancel then
+                            magazines.vet_next_magload_cancel()
+                        end
+                        magazines.do_interrupt_magload()
+                    elseif magazines and magazines.do_interrupt then
+                        magazines.do_interrupt()
                     end
-                    magazines.do_interrupt_magload()
+                    active[id] = nil
+                    unloading[id] = nil
+                    hover_fade[id] = nil
+                    if ci then
+                        drop_cell_overlays(ci)
+                    end
+                    return true
                 end
-                return true
             end
             return base_kb(self, dik, keyboard_action)
         end

@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <moduleName>Mags Autoload</moduleName>
+  <requiredInstallFiles>
+    <folder source="gamedata" destination="gamedata" priority="0" />
+  </requiredInstallFiles>
+  <installSteps order="Explicit">
+    <installStep name="Compatible magazine mod">
+      <optionalFileGroups order="Explicit">
+        <group name="Choose the compatible magazine mod" type="SelectExactlyOne">
+          <plugins order="Explicit">
+            <plugin name="Mags Reloaded by Priler">
+              <description>Mags Autoload is an add-on. It needs one Mags Reloaded host. It is not a standalone magazine system.
+
+WHAT TO INSTALL FIRST (in this order):
+1. Mags Reloaded by Priler (recommended host, fork of GAMMA Mags Reloaded 1.05):
+   https://github.com/Priler/GAMMA-Mags-Reloaded
+2. Dynamic Reload Speeds (recommended, reload speed framework):
+   https://github.com/Verdatim25/Dynamic-Reload-Speeds
+3. Ammo Check Enhanced (recommended, for Immersive Ammo Check):
+   https://www.moddb.com/addons/ammocheck-enhanced
+4. Animated Magazine Loading (optional):
+   https://www.moddb.com/mods/stalker-anomaly/addons/animated-magazine-loading-beta
+
+WHICH MAGS RELOADED TO CHOOSE:
+- Mags Reloaded by Priler: has the original Priler spinner, magazine marks and the interface for Animated Magazine Loading.
+- Mags Reloaded by Andtheherois: the original 1.05, no Priler spinner and no interface for Animated Magazine Loading:
+  https://github.com/andtheherois/GAMMA-Mags-Reloaded
+
+Choose only one host below. The next page lets you choose the spinner.</description>
+              <conditionFlags>
+                <flag name="host">priler</flag>
+              </conditionFlags>
+              <typeDescriptor>
+                <type name="Recommended" />
+              </typeDescriptor>
+            </plugin>
+            <plugin name="Mags Reloaded">
+              <description>Mags Autoload is an add-on. It needs one Mags Reloaded host. It is not a standalone magazine system.
+
+WHAT TO INSTALL FIRST (in this order):
+1. GAMMA Mags Reloaded by Andtheherois (the original 1.05):
+   https://github.com/andtheherois/GAMMA-Mags-Reloaded
+2. Dynamic Reload Speeds (recommended, reload speed framework):
+   https://github.com/Verdatim25/Dynamic-Reload-Speeds
+3. Ammo Check Enhanced (recommended, for Immersive Ammo Check):
+   https://www.moddb.com/addons/ammocheck-enhanced
+4. Animated Magazine Loading (optional). Mags Autoload adds the missing AML interface to the original host:
+   https://www.moddb.com/mods/stalker-anomaly/addons/animated-magazine-loading-beta
+
+WHICH MAGS RELOADED TO CHOOSE:
+- Mags Reloaded by Andtheherois: the original 1.05, no Priler spinner and no interface for Animated Magazine Loading.
+- Mags Reloaded by Priler: recommended fork with the original spinner, magazine marks and the AML interface:
+  https://github.com/Priler/GAMMA-Mags-Reloaded
+
+Choose only one host below. The next page lets you choose the custom spinner or no spinner.</description>
+              <conditionFlags>
+                <flag name="host">base</flag>
+              </conditionFlags>
+              <typeDescriptor>
+                <type name="Optional" />
+              </typeDescriptor>
+            </plugin>
+            <plugin name="Mags Redux (compatibility placeholder)">
+              <description>Compatibility option for Mags Redux. It is only a placeholder for now and does not add Mags Redux compatibility yet.
+
+IMPORTANT:
+Animated Magazine Loading does not work with Mags Redux. Do not install AML with this host.
+
+The next page lets you pick the custom spinner or no spinner.</description>
+              <conditionFlags>
+                <flag name="host">redux</flag>
+              </conditionFlags>
+              <typeDescriptor>
+                <type name="Optional" />
+              </typeDescriptor>
+            </plugin>
+          </plugins>
+        </group>
+      </optionalFileGroups>
+    </installStep>
+
+    <installStep name="Spinner (Mags Reloaded by Priler)">
+      <visible>
+        <dependencies operator="And">
+          <flagDependency flag="host" value="priler" />
+        </dependencies>
+      </visible>
+      <optionalFileGroups order="Explicit">
+        <group name="Choose the spinner" type="SelectExactlyOne">
+          <plugins order="Explicit">
+            <plugin name="Original Spinner by Priler">
+              <description>Use the spinner that comes with the Priler fork. Mags Autoload does not install its own spinner, gauge, live counter or textures.</description>
+              <conditionFlags>
+                <flag name="spinner">priler</flag>
+              </conditionFlags>
+              <typeDescriptor>
+                <type name="Recommended" />
+              </typeDescriptor>
+            </plugin>
+            <plugin name="Custom Spinner (my)">
+              <description>Install the Mags Autoload spinner and fill gauge with our own amber radiation textures and the live round counter. This overrides Priler's spinner.</description>
+              <conditionFlags>
+                <flag name="spinner">custom</flag>
+              </conditionFlags>
+              <files>
+                <folder source="payload\custom_spinner\gamedata" destination="gamedata" priority="10" />
+              </files>
+              <typeDescriptor>
+                <type name="Optional" />
+              </typeDescriptor>
+            </plugin>
+            <plugin name="No spinner">
+              <description>Disable the loading spinner, fill gauge and round counter. This also disables the Priler spinner when the Priler fork is installed.</description>
+              <conditionFlags>
+                <flag name="spinner">none</flag>
+              </conditionFlags>
+              <files>
+                <folder source="payload\no_spinner\gamedata" destination="gamedata" priority="10" />
+              </files>
+              <typeDescriptor>
+                <type name="Optional" />
+              </typeDescriptor>
+            </plugin>
+          </plugins>
+        </group>
+      </optionalFileGroups>
+    </installStep>
+
+    <installStep name="Spinner (Mags Reloaded)">
+      <visible>
+        <dependencies operator="And">
+          <flagDependency flag="host" value="base" />
+        </dependencies>
+      </visible>
+      <optionalFileGroups order="Explicit">
+        <group name="Choose the spinner" type="SelectExactlyOne">
+          <plugins order="Explicit">
+            <plugin name="Custom Spinner (my)">
+              <description>Install the Mags Autoload spinner and fill gauge with our own amber radiation textures and the live round counter.</description>
+              <conditionFlags>
+                <flag name="spinner">custom</flag>
+              </conditionFlags>
+              <files>
+                <folder source="payload\custom_spinner\gamedata" destination="gamedata" priority="10" />
+              </files>
+              <typeDescriptor>
+                <type name="Recommended" />
+              </typeDescriptor>
+            </plugin>
+            <plugin name="No spinner">
+              <description>Do not install the loading spinner, fill gauge or round counter.</description>
+              <conditionFlags>
+                <flag name="spinner">none</flag>
+              </conditionFlags>
+              <files>
+                <folder source="payload\no_spinner\gamedata" destination="gamedata" priority="10" />
+              </files>
+              <typeDescriptor>
+                <type name="Optional" />
+              </typeDescriptor>
+            </plugin>
+          </plugins>
+        </group>
+      </optionalFileGroups>
+    </installStep>
+
+    <installStep name="Spinner (Mags Redux)">
+      <visible>
+        <dependencies operator="And">
+          <flagDependency flag="host" value="redux" />
+        </dependencies>
+      </visible>
+      <optionalFileGroups order="Explicit">
+        <group name="Choose the spinner" type="SelectExactlyOne">
+          <plugins order="Explicit">
+            <plugin name="Custom Spinner (my)">
+              <description>Install the Mags Autoload spinner and fill gauge with our own amber radiation textures and the live round counter.</description>
+              <conditionFlags>
+                <flag name="spinner">custom</flag>
+              </conditionFlags>
+              <files>
+                <folder source="payload\custom_spinner\gamedata" destination="gamedata" priority="10" />
+              </files>
+              <typeDescriptor>
+                <type name="Recommended" />
+              </typeDescriptor>
+            </plugin>
+            <plugin name="No spinner">
+              <description>Do not install the loading spinner, fill gauge or round counter.</description>
+              <conditionFlags>
+                <flag name="spinner">none</flag>
+              </conditionFlags>
+              <files>
+                <folder source="payload\no_spinner\gamedata" destination="gamedata" priority="10" />
+              </files>
+              <typeDescriptor>
+                <type name="Optional" />
+              </typeDescriptor>
+            </plugin>
+          </plugins>
+        </group>
+      </optionalFileGroups>
+    </installStep>
+  </installSteps>
+</config>

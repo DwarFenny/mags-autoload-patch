@@ -124,13 +124,13 @@
 		<text>Kontynuuj kolejkê po zamkniêciu ekwipunku</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_continue_field_desc">
-		<text>Auto³adowanie, roz³adowanie i równowa¿enie trwaj¹ po zamkniêciu ekwipunku. Przy zgodnym sterowniku Animated Magazine Loading musi byæ te¿ w³¹czone Field Loading w Mags Reloaded. Kolejkê przerywa polecenie gracza: strza³, wyci¹gniêcie broni, skok lub u¿ycie przedmiotu (medykament, jedzenie, picie...). Sprint zale¿y od ustawienia poni¿ej. Domyœlnie w³¹czone.</text>
+		<text>Auto³adowanie, roz³adowanie i równowa¿enie trwaj¹ po zamkniêciu ekwipunku. Dzia³a z AML i bez AML. Przy zgodnym sterowniku Animated Magazine Loading musi byæ te¿ w³¹czone Field Loading w Mags Reloaded. Kolejkê przerywa polecenie gracza: strza³, wyci¹gniêcie broni, skok lub u¿ycie przedmiotu (medykament, jedzenie, picie...). Sprint zale¿y od ustawienia poni¿ej. Domyœlnie w³¹czone.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_enabled">
 		<text>U¿ywaj bez otwierania ekwipunku</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_enabled_desc">
-		<text>Uruchamiaj auto³adowanie, równowa¿enie i roz³adowanie prosto z gry, przy zamkniêtym ekwipunku, tymi samymi klawiszami co w ekwipunku. Wymaga opcji „Kontynuuj kolejkê po zamkniêciu ekwipunku”. Dzia³a z AML i bez niego; z AML musi byæ w³¹czone Field Loading w Mags Reloaded. Domyœlnie wy³¹czone.</text>
+		<text>Uruchamiaj auto³adowanie, równowa¿enie i roz³adowanie prosto z gry, przy zamkniêtym ekwipunku, tymi samymi klawiszami co w ekwipunku. Dzia³a bez AML; z AML musi byæ w³¹czone Field Loading w Mags Reloaded i opcja „Kontynuuj kolejkê po zamkniêciu ekwipunku”. Domyœlnie wy³¹czone.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_modifier">
 		<text>Kombinacja klawiszy poza ekwipunkiem</text>

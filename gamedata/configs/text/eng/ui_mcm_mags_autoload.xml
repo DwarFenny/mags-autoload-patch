@@ -124,13 +124,13 @@
 		<text>Continue the queue after closing inventory</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_continue_field_desc">
-		<text>Let autoload, unload and balancing continue after closing inventory. With a compatible Animated Magazine Loading driver, Mags Reloaded Field Loading must also be enabled. The queue stops on a player command: pressing fire, drawing a weapon, jumping, or using an item (medkit, food, drink...). Sprinting follows the setting below. Enabled by default.</text>
+		<text>Let autoload, unload and balancing continue after closing inventory. Works with or without AML; with AML, Mags Reloaded Field Loading must also be enabled. The queue stops on a player command: pressing fire, drawing a weapon, jumping, or using an item (medkit, food, drink...). Sprinting follows the setting below. Enabled by default.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_enabled">
 		<text>Use without opening the inventory</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_enabled_desc">
-		<text>Start Autoload, Balancing and Unloading straight from the game with the inventory closed, using the same keys you use in the inventory. Needs 'Continue the queue after closing inventory'. Works with or without AML; with AML, Mags Reloaded Field Loading must be enabled. Off by default.</text>
+		<text>Start Autoload, Balancing and Unloading straight from the game with the inventory closed, using the same keys you use in the inventory. Works without AML; with AML, Mags Reloaded Field Loading must be enabled and 'Continue the queue after closing inventory' must be on. Off by default.</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_field_modifier">
 		<text>Key combination outside the inventory</text>

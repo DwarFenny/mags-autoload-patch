@@ -1,0 +1,13 @@
+--[[
+    Fennu Mags Autoload - spinner disabled option.
+
+    Installed only when "No spinner" is selected in the FOMOD installer.
+    It replaces the shared mag_load_spinner script (including the Priler
+    fork version) with empty API stubs, so no spinner, gauge or counter is
+    shown. Mags Autoload calls these functions only when the script exists.
+--]]
+
+function begin(id, is_unload) end
+function finish(id) end
+function clear_all() end
+function on_game_start() end
