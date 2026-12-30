@@ -1,5 +1,5 @@
 --[[
-    mags_autoload_mcm.script  (v0.4.0-rc.2)
+    mags_autoload_mcm.script  (v0.4.0-rc.3)
     Addon do GAMMA Mags Reloaded.
 
     Skanuje ekwipunek jednorazowo i po kolei uzupelnia magazynki Loadoutu.
@@ -10,7 +10,7 @@
 ]]
 
 -- znacznik: pojawi sie w logu przy ladowaniu skryptu (zawsze, niezaleznie od debug)
-printf("[mags_autoload] script file loaded (v0.4.0-rc.2, mags_autoload_mcm)")
+printf("[mags_autoload] script file loaded (v0.4.0-rc.3, mags_autoload_mcm)")
 
 -- Konfiguracja przez MCM: Opcje -> MCM -> Mags Autoload
 -- Jesli MCM nie jest zaladowany, uzywane sa wartosci domyslne ponizej.
@@ -30,7 +30,7 @@ local DEFAULT_DEBUG = false
 local DEFAULT_SPEED = 1.0
 local DEFAULT_MARKED_MODE = 0
 local DEFAULT_LANGUAGE = 0
-local DEFAULT_SHOW_REPORT = true
+local DEFAULT_REPORT_MODE = 0    -- 0 wylaczone, 1 tylko najwazniejsze, 2 pelne
 local DEFAULT_SPRINT_MODE = 0
 local DEFAULT_FIELD_ENABLED = false  -- start operacji bez otwierania ekwipunku (wymaga AML)
 local DEFAULT_FIELD_MODIFIER = 1     -- 0 sam klawisz, 1 Alt, 2 Ctrl, 3 Shift, 4 wlasny klawisz
@@ -66,7 +66,7 @@ local MCM_TAB_BY_SETTING = {
 	close_grace = "ma_aml",
 	sprint_mode = "ma_aml",
 	language = "ma_reports",
-	show_report = "ma_reports",
+	report_mode = "ma_reports",
 	debug = "ma_reports",
 }
 
@@ -87,6 +87,33 @@ local function dbg(fmt, ...)
 	if get_cfg("debug", DEFAULT_DEBUG) then
 		printf("[mags_autoload] " .. fmt, ...)
 	end
+end
+
+-- Magazine marks can come from the Priler fork or from our own built-in
+-- module. Prefer the module that owns the active menu.
+local function marks_api()
+	return mag_marks or fennu_mag_marks
+end
+
+local function get_mag_mark(id)
+	local marks = marks_api()
+	return marks and marks.get_mark and marks.get_mark(id) or nil
+end
+
+-- Ammo class groups: ours is always present in this mod. The Priler
+-- classifier remains a fallback for older installs.
+local function ammo_classes_api()
+	return fennu_ammo_classes or priler_ammo_classifier
+end
+
+local function has_ammo_classes()
+	local classes = ammo_classes_api()
+	return classes and classes.in_group or nil
+end
+
+local function ammo_in_group(section, group)
+	local classes = ammo_classes_api()
+	return classes and classes.in_group and classes.in_group(section, group) and true or false
 end
 
 -- ID zapamietane przy skanie: nie wolamy metod na obiekcie, ktory mogl juz zniknac
@@ -187,7 +214,11 @@ function on_mcm_load()
 					{0, "english"},
 					{1, "polish"},
 				}},
-				{id = "show_report", type = "check", hint = "mags_autoload_show_report", val = 1, def = DEFAULT_SHOW_REPORT},
+				{id = "report_mode", type = "list", hint = "mags_autoload_report_mode", val = 2, def = DEFAULT_REPORT_MODE, content = {
+					{0, "report_off"},
+					{1, "report_important"},
+					{2, "report_full"},
+				}},
 				{id = "debug", type = "check", hint = "mags_autoload_debug", val = 1, def = DEFAULT_DEBUG},
 			}},
 		}
@@ -225,7 +256,7 @@ local function scan_loadout()
 					local sec = mag_data.section or item:section()
 					local capacity = SYS_GetParam(2, sec, "max_mag_size") or 0
 					if #mag_data.loaded < capacity then
-						local mark = mag_marks and mag_marks.get_mark and mag_marks.get_mark(id)
+						local mark = get_mag_mark(id)
 						if mark then marked_count = marked_count + 1 end
 						if #mag_data.loaded == 0 then
 							empty_count = empty_count + 1
@@ -269,11 +300,11 @@ local function scan_loadout()
 		if candidate.mark then
 			local compatible = magazine_binder.get_magazine_caliber(candidate.mag)
 			local best_count, best_section = 0, nil
-			if compatible and priler_ammo_classifier and priler_ammo_classifier.in_group then
+			if compatible and has_ammo_classes() then
 				for j = 1, #compatible do
 					local sec = compatible[j]
 					local count = ammo_totals[sec] or 0
-					if count > best_count and priler_ammo_classifier.in_group(sec, candidate.mark) then
+					if count > best_count and ammo_in_group(sec, candidate.mark) then
 						best_count, best_section = count, sec
 					end
 				end
@@ -338,11 +369,7 @@ local function sorted_compatible_sections(mag)
 end
 
 local function section_matches_mark(section, mark)
-	return not mark or (
-		priler_ammo_classifier
-		and priler_ammo_classifier.in_group
-		and priler_ammo_classifier.in_group(section, mark)
-	)
+	return not mark or ammo_in_group(section, mark)
 end
 
 local function scan_balance_inventory()
@@ -366,7 +393,7 @@ local function scan_balance_inventory()
 						item_id(item)
 						candidates[#candidates + 1] = {
 							mag = item,
-							mark = mag_marks and mag_marks.get_mark and mag_marks.get_mark(id),
+							mark = get_mag_mark(id),
 							compatible = compatible,
 							section = section,
 							capacity = capacity,
@@ -818,10 +845,10 @@ local function has_mark_conflict(target)
 	if not target.mark then return false end
 	local mag_data = magazine_binder.get_data(target.mag:id())
 	if not mag_data or not mag_data.loaded then return false end
-	if not (priler_ammo_classifier and priler_ammo_classifier.in_group) then return true end
+	if not has_ammo_classes() then return true end
 
 	for i = 1, #mag_data.loaded do
-		if not priler_ammo_classifier.in_group(mag_data.loaded[i], target.mark) then
+		if not ammo_in_group(mag_data.loaded[i], target.mark) then
 			return true
 		end
 	end
@@ -842,14 +869,14 @@ local function select_weapon_refill_target(weapon, mag_data, boxes)
 
 	local ammo_section
 	if mark then
-		if not (priler_ammo_classifier and priler_ammo_classifier.in_group) then
+		if not has_ammo_classes() then
 			return nil, "marked_ammo_unavailable"
 		end
 		local best_count = 0
 		for i = 1, #compatible do
 			local section = compatible[i]
 			local count = count_boxes_for_section(boxes, section)
-			if count > best_count and priler_ammo_classifier.in_group(section, mark) then
+			if count > best_count and ammo_in_group(section, mark) then
 				ammo_section = section
 				best_count = count
 			end
@@ -1079,9 +1106,10 @@ get_aml_driver = function()
 		and magazines.action_start_magload
 		and magazines.begin_round_loop
 		and magazines.get_mag_time
-		and magazines.SEAM_CONTRACT
+		and 		magazines.SEAM_CONTRACT
 	) then
-		return nil, "host_api"
+		dbg("AML host API unavailable; using standard loading")
+		return nil
 	end
 	if magazines_aml.CONTRACT ~= magazines.SEAM_CONTRACT then
 		return nil, "contract"
@@ -1186,8 +1214,9 @@ local function take_transient_cancel(queue)
 end
 
 local function get_aml_mcm_speed(key)
-	if ui_mcm then
-		local value = tonumber(ui_mcm.get("magazines/aml_compat/" .. key))
+	if ui_mcm and ui_mcm.get then
+		local ok, raw = pcall(ui_mcm.get, "magazines/aml_compat/" .. key)
+		local value = ok and raw ~= nil and tonumber(raw) or nil
 		if value and value > 0 then return value end
 	end
 	return 1.0
@@ -1209,16 +1238,24 @@ local function restore_aml_speed(queue)
 	end
 end
 
-local function notify(message)
+local function report_mode()
+	local mode = tonumber(get_cfg("report_mode", DEFAULT_REPORT_MODE))
+	if mode == 1 or mode == 2 then return mode end
+	return 0
+end
+
+local function notify(message, important)
+	if not message then return end
+	local mode = report_mode()
+	if mode == 0 then return end
+	if mode == 1 and not important then return end
 	if actor_menu and actor_menu.set_msg then
 		actor_menu.set_msg(1, message, 3)
 	end
 end
 
-local function report(message)
-	if get_cfg("show_report", DEFAULT_SHOW_REPORT) then
-		notify(message)
-	end
+local function report(message, important)
+	notify(message, important)
 end
 
 local function localized(english, polish)
@@ -1288,14 +1325,28 @@ local function magazine_fill_list(mags)
 	return text
 end
 
-local function queue_finish_report(queue, state)
+local function queue_finish_report(queue, state, important_only)
 	if queue.is_weapon_refill then
+		if important_only then
+			return string.format(
+				localized("Mags Autoload: refilled the current weapon magazine with %d rounds", "Mags Autoload: doladowano aktualny magazynek broni o %d naboi"),
+				queue.total
+			)
+		end
 		return string.format(
 			localized("Mags Autoload: %s; refilled the current weapon magazine with %d rounds", "Mags Autoload: %s; doladowano aktualny magazynek broni o %d naboi"),
 			state,
 			queue.total
 		)
 	elseif queue.operation == "balance" then
+		if important_only then
+			return string.format(
+				localized("Mags Autoload: balanced magazines (unloaded %d, loaded %d rounds): %s", "Mags Autoload: wyrownano magazynki (wyladowano %d, zaladowano %d naboi): %s"),
+				queue.unloaded_rounds or 0,
+				queue.total,
+				magazine_fill_list(queue.mags)
+			)
+		end
 		return string.format(
 			localized("Mags Autoload: %s; balanced magazines (unloaded %d, loaded %d rounds): %s", "Mags Autoload: %s; wyrownano magazynki (wyladowano %d, zaladowano %d naboi): %s"),
 			state,
@@ -1304,11 +1355,25 @@ local function queue_finish_report(queue, state)
 			magazine_fill_list(queue.mags)
 		)
 	elseif queue.operation == "unload_all" then
+		if important_only then
+			return string.format(
+				localized("Mags Autoload: unloaded %d magazines, %d rounds", "Mags Autoload: rozladowano %d magazynkow, %d naboi"),
+				queue.touched,
+				queue.unloaded_rounds or queue.total
+			)
+		end
 		return string.format(
 			localized("Mags Autoload: %s; unloaded %d magazines, %d rounds", "Mags Autoload: %s; rozladowano %d magazynkow, %d naboi"),
 			state,
 			queue.touched,
 			queue.unloaded_rounds or queue.total
+		)
+	end
+	if important_only then
+		return string.format(
+			localized("Mags Autoload: magazines (+%d rounds): %s", "Mags Autoload: magazynki (+%d naboi): %s"),
+			queue.total,
+			magazine_fill_list(queue.mags)
 		)
 	end
 	return string.format(
@@ -1385,7 +1450,7 @@ local function finish_autoload(interrupted, reason, clear_spinner)
 	end
 	local state, warning = describe_queue_finish(interrupted, reason)
 	if warning then notify(warning) end
-	report(queue_finish_report(queue, state))
+	report(queue_finish_report(queue, state, report_mode() == 1), true)
 	dbg("%s: %s magazynkow, +%s naboi", state, queue.touched, queue.total)
 	if queue.non_aml_holstered
 		and not inventory_open()
@@ -1398,21 +1463,35 @@ local function finish_autoload(interrupted, reason, clear_spinner)
 end
 
 local original_magload_interrupt
+local spinner_cancel_vetted = false
 local in_field_busy_hands_tick = false
 local function install_spinner_cancel_hook()
 	if original_magload_interrupt or not (magazines and magazines.do_interrupt_magload) then
 		return
 	end
 
+	local original_vet = magazines.vet_next_magload_cancel
+	magazines.vet_next_magload_cancel = function(...)
+		spinner_cancel_vetted = true
+		if original_vet then
+			return original_vet(...)
+		end
+	end
+
 	original_magload_interrupt = magazines.do_interrupt_magload
 	magazines.do_interrupt_magload = function(...)
+		local vetted = spinner_cancel_vetted
+		spinner_cancel_vetted = false
 		-- Mags Reloaded also routes manual AML load/unload sprint cancellation here.
 		if in_field_busy_hands_tick
 			and IsMoveState("mcSprint")
 			and tonumber(get_cfg("sprint_mode", DEFAULT_SPRINT_MODE)) == 1 then
 			return
 		end
-		if autoload_queue and not autoload_queue.internal_interrupt then
+		-- Only a real cancel (spinner click / vetted cancel) ends the queue here.
+		-- The original host also calls this on inventory close; that must not
+		-- stop a queue that is set to continue in the field.
+		if autoload_queue and not autoload_queue.internal_interrupt and vetted then
 			finish_autoload(true, "spinner_cancelled", true)
 		end
 		return original_magload_interrupt(...)
@@ -1420,9 +1499,7 @@ local function install_spinner_cancel_hook()
 end
 
 local function aml_fallback_message(reason)
-	if reason == "host_api" then
-		return localized("AML detected, but its Mags Reloaded host API is unavailable; using standard loading", "Wykryto AML, ale brak jego API Mags Reloaded; uzywam standardowego ladowania")
-	elseif reason == "contract" then
+	if reason == "contract" then
 		return localized("AML and Mags Reloaded contracts do not match; using standard loading", "Kontrakty AML i Mags Reloaded nie pasuja; uzywam standardowego ladowania")
 	elseif reason == "speed_api" then
 		return localized("AML speed API unavailable; using standard loading", "Brak API predkosci AML; uzywam standardowego ladowania")
@@ -1450,17 +1527,23 @@ local function begin_autoload(mags, boxes, delay, refresh_boxes, skipped, aml_dr
 	else
 		set_autoload_spinner(autoload_queue, mags[1].mag)
 	end
-	local message = localized("Mags Autoload: loading magazine", "Mags Autoload: ladowanie magazynka")
-	if aml_driver then
-		message = localized("Mags Autoload: AML animation enabled", "Mags Autoload: animacja AML wlaczona")
-	elseif fallback_reason then
+	local message = nil
+	if not aml_driver then
+		message = localized("Mags Autoload: loading magazine", "Mags Autoload: ladowanie magazynka")
+	end
+	if fallback_reason then
 		message = aml_fallback_message(fallback_reason)
 	end
 	if skipped > 0 then
-		message = string.format("%s; %s", message, string.format(
+		local skipped_text = string.format(
 			localized("skipped %d incompatible magazines", "pominieto %d niezgodnych magazynkow"),
 			skipped
-		))
+		)
+		if message then
+			message = string.format("%s; %s", message, skipped_text)
+		else
+			message = skipped_text
+		end
 	end
 	if not silent then
 		notify(message)
@@ -1516,7 +1599,7 @@ end
 local function finish_weapon_refill(session, message)
 	if weapon_refill_session ~= session then return end
 	weapon_refill_session = nil
-	if message then notify(message) end
+	if message then notify(message, true) end
 end
 
 local function prepare_weapon_refill_target(session)
@@ -1889,7 +1972,7 @@ local function start_weapon_refill()
 	if not weapon or not IsWeapon(weapon) or not magazine_binder
 		or not magazine_binder.is_supported_weapon or not magazine_binder.is_supported_weapon(weapon)
 	then
-		notify(weapon_refill_message("no_weapon"))
+		notify(weapon_refill_message("no_weapon"), true)
 		return
 	end
 	if not magazines.eject_magazine or not magazines.load_weapon
@@ -1901,7 +1984,7 @@ local function start_weapon_refill()
 	local weapon_id = weapon:id()
 	local mag_data = magazine_binder.get_data(weapon_id)
 	if not mag_data or not mag_data.loaded or not mag_data.section or mag_data.section == "no_mag" then
-		notify(weapon_refill_message("no_magazine"))
+		notify(weapon_refill_message("no_magazine"), true)
 		return
 	end
 	if magazines.action_in_progress and magazines.action_in_progress() then
@@ -2640,7 +2723,7 @@ local function handle_operation_start_conflict()
 	end
 	if pending_autoload_start then
 		pending_autoload_start = nil
-		report(localized("Mags Autoload: cancelled by key", "Mags Autoload: przerwano klawiszem"))
+		report(localized("Mags Autoload: cancelled by key", "Mags Autoload: przerwano klawiszem"), false)
 		return true
 	end
 	if magazines.action_in_progress and magazines.action_in_progress() then
@@ -2657,7 +2740,7 @@ local function start_balance()
 	local mix_ammo = cfg_enabled("balance_mix", DEFAULT_BALANCE_MIX)
 	local groups, selected = balance_planner.build_groups(candidates, stock, mix_ammo)
 	if #selected == 0 then
-		notify(localized("Mags Autoload: no Loadout magazine groups to balance", "Mags Autoload: brak grup magazynkow Loadoutu do wyrownania"))
+		notify(localized("Mags Autoload: no Loadout magazine groups to balance", "Mags Autoload: brak grup magazynkow Loadoutu do wyrownania"), true)
 		return
 	end
 
@@ -2697,7 +2780,7 @@ local function start_unload_all()
 
 	local mags = scan_non_loadout_magazines()
 	if #mags == 0 then
-		notify(localized("Mags Autoload: no loaded magazines outside the Loadout", "Mags Autoload: brak zaladowanych magazynkow poza Loadoutem"))
+		notify(localized("Mags Autoload: no loaded magazines outside the Loadout", "Mags Autoload: brak zaladowanych magazynkow poza Loadoutem"), true)
 		return
 	end
 	local aml_driver = get_aml_driver()
@@ -2901,7 +2984,7 @@ local function process_pending_autoload_start()
 	if not pending_autoload_start or autoload_queue then return end
 	if not inventory_open() then
 		pending_autoload_start = nil
-		report(localized("Mags Autoload: cancelled because inventory was closed", "Mags Autoload: anulowano po zamknieciu ekwipunku"))
+		report(localized("Mags Autoload: cancelled because inventory was closed", "Mags Autoload: anulowano po zamknieciu ekwipunku"), false)
 		return
 	end
 	if magazines.action_in_progress and magazines.action_in_progress() then return end
@@ -2912,7 +2995,7 @@ local function process_pending_autoload_start()
 	if #mags > 0 then
 		start_scanned_autoload(mags, boxes, pending.mode)
 	else
-		notify(localized("Mags Autoload: no magazines to load after the action", "Mags Autoload: po akcji brak magazynkow do zaladowania"))
+		notify(localized("Mags Autoload: no magazines to load after the action", "Mags Autoload: po akcji brak magazynkow do zaladowania"), true)
 	end
 end
 
@@ -2934,7 +3017,7 @@ function autoload_all()
 	end
 	if pending_autoload_start then
 		pending_autoload_start = nil
-		report(localized("Mags Autoload: cancelled by key", "Mags Autoload: przerwano klawiszem"))
+		report(localized("Mags Autoload: cancelled by key", "Mags Autoload: przerwano klawiszem"), false)
 		return
 	end
 
@@ -2961,7 +3044,7 @@ function autoload_all()
 		elseif empty_count > 0 then
 			message = localized("Mags Autoload: empty Loadout magazines are skipped", "Mags Autoload: puste magazynki Loadoutu sa pomijane")
 		end
-		notify(message)
+		notify(message, true)
 		return
 	end
 

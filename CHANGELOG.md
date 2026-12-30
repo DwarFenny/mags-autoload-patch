@@ -1,11 +1,44 @@
 # Changelog
 
-## Unreleased
+## v0.4.0-rc.3
 
-- Added a separate configurable key (default K) to refill and reload the active
-  weapon's magazine; the existing Autoload key (B) is unchanged. Optional
-  Immersive Ammo Check integration is available in MCM. Empty unmarked magazines
-  are skipped, and marked-ammo conflicts respect the existing MCM setting.
+- Added compatibility with the original GAMMA Mags Reloaded 1.05 by
+  Andtheherois. The mod now provides the AML driver seam, single-round
+  loading/unloading helpers and missing MCM key fallbacks at runtime, so
+  Animated Magazine Loading works without the Priler fork and without editing
+  the original mod files. The old "AML detected, host API unavailable"
+  notification is gone.
+- Reworked the loading spinner to follow the Priler fork approach (XML static
+  widgets and atlas texture frames). While magazines are loaded or unloaded, a
+  spinner and a fill gauge appear on the active magazine icon, and a spinner
+  with a live `loaded / capacity` round counter appears in the middle of the
+  screen when the inventory is closed. Clicking cancels as before.
+- The spinner and gauge use our own textures: a rotating amber radiation
+  trefoil and a matching amber progress ring. The counter text color matches
+  the spinner. The spinner and gauge no longer depend on Priler's textures
+  being enabled.
+- Fixed the spinner not showing and the Priler spinner disappearing when both
+  mods were installed. Our `mag_load_spinner.script` uses the same file path
+  and intentionally overrides Priler's file, so it keeps Priler's behavior
+  (spinner, gauge, click cancel) and adds the live counter.
+- Added built-in magazine marks (FMJ / AP / HP; Buckshot / Slug / AP for
+  shotguns) for the original GAMMA Mags Reloaded. The first inventory
+  right-click entry opens the mark list; the mark is stored in the magazine
+  data and read by Autoload. A marked magazine shows a colored label (for
+  example `FMJ`) on its inventory icon and a colored "Marked as" line in its
+  tooltip. The menu is skipped when the Priler fork already provides marks.
+- Added an MCM *On-screen reports* option: Off (default), Important only
+  (final ammo state), or Full. Removed the unneeded AML loading-start message.
+- Fixed the queue stopping after the inventory is closed when *Continue the
+  queue after closing inventory* is on: the original host's inventory-key
+  cancel no longer ends the queue.
+- Fixed a Lua crash (`bad argument #1 to 'tonumber'`) when the AML MCM speed
+  keys are not present in the active Mags Reloaded MCM.
+- Added the separate active weapon magazine refill key (default K) that refills
+  the equipped weapon's magazine; the existing Autoload key (B) is unchanged.
+  Optional Immersive Ammo Check integration is available in MCM. Empty unmarked
+  magazines are skipped, and marked-ammo conflicts respect the existing MCM
+  setting.
 - The sprint continuation setting now also applies to manual AML magazine unloading.
 
 ## v0.3.0-rc.1 (optional pre-release)

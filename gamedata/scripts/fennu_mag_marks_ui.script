@@ -1,0 +1,291 @@
+--[[
+    Fennu magazine marks - inventory context menu
+    Adds a top "Mark magazine" entry for magazines and a second native list
+    with FMJ / AP / HP (or Buck / Slug / AP for shotguns).
+--]]
+
+local FUNCTOR_NAME = "fennu_mag_mark"
+local MENU_LABEL = "st_fennu_mag_mark_menu"
+local REMOVE_LABEL = "st_fennu_mag_mark_remove"
+
+local popup = nil
+local menu_owner = {}
+local tooltip_hooked = false
+local badge_hooked = false
+
+local MARK_COLORS = {
+    fmj = "d_green",
+    ap = "d_cyan",
+    hp = "d_orange",
+    buck = "d_red",
+    slug = "yellow",
+}
+local MARK_TEXT = {
+    fmj = "FMJ",
+    ap = "AP",
+    hp = "HP",
+    buck = "BUCK",
+    slug = "SLUG",
+}
+
+local function active_marks()
+    return fennu_mag_marks
+end
+
+local function is_magazine(obj)
+    return obj ~= nil
+        and _G.magazine_binder ~= nil
+        and _G.magazine_binder.is_magazine(obj) == true
+end
+
+local function can_show(obj, bag, mode)
+    return is_magazine(obj)
+end
+
+local function name_for(obj, bag, mode)
+    return MENU_LABEL
+end
+
+function menu_owner.apply_mark(self, mag_id, mark)
+    local marks = active_marks()
+    if not marks then return end
+    marks.set_mark(mag_id, mark)
+    printf("[fennu_mag_marks] set mark id=%s mark=%s", tostring(mag_id), tostring(mark))
+    if _G.magazines and _G.magazines.inventory_refresh then
+        _G.magazines.inventory_refresh()
+    end
+    if _G.magazines and _G.magazines.timed_refresh then
+        _G.magazines.timed_refresh()
+    end
+end
+
+local function show_popup(actions, names, params)
+    if not popup then
+        popup = _G.utils_ui.UICellProperties(menu_owner)
+    end
+    popup:Reset(nil, actions, names, params)
+end
+
+local function open_mark_menu(obj)
+    local marks = active_marks()
+    if not (marks and is_magazine(obj)) then return end
+
+    local id = obj:id()
+    local choices = marks.allowed_marks_for(obj)
+    if not choices or #choices == 0 then return end
+
+    local actions, names, params = {}, {}, {}
+    for i = 1, #choices do
+        local choice = choices[i]
+        actions[i] = "apply_mark"
+        names[i] = choice.label
+        params[i] = { id, choice.key }
+    end
+
+    if marks.is_marked(id) then
+        local n = #names + 1
+        actions[n] = "apply_mark"
+        names[n] = REMOVE_LABEL
+        params[n] = { id }
+    end
+
+    -- Let the first context list close before the native second list opens.
+    CreateTimeEvent("fennu_mag_mark", "open_menu", 0, function()
+        show_popup(actions, names, params)
+        return true
+    end)
+end
+
+local function hook_tooltip()
+    if tooltip_hooked then return end
+    local item = _G.ui_item
+    if not (item and type(item.build_desc_footer) == "function") then return end
+
+    local base = item.build_desc_footer
+    item.build_desc_footer = function(obj, sec, str)
+        local text = base(obj, sec, str)
+        if not text then return text end
+
+        local marks = active_marks()
+        if not (marks and is_magazine(obj)) then return text end
+
+        local mark = marks.get_mark(obj:id())
+        local label = mark and MARK_TEXT[mark]
+        if not label then return text end
+
+        local xml = _G.utils_xml
+        local gc = _G.game and _G.game.translate_string
+        local color = xml and MARK_COLORS[mark] and xml.get_color(MARK_COLORS[mark])
+        local white = xml and xml.get_color("pda_white")
+        local green = xml and xml.get_color("d_green")
+        if not (gc and color and white and green) then return text end
+
+        return text .. " " .. green .. gc("st_dot") .. " " .. white
+            .. gc("st_fennu_mag_marked_as") .. " " .. color .. label .. "\\n"
+    end
+
+    tooltip_hooked = true
+end
+
+-- Mark glyphs live in our own texture atlas (textures/ui/ui_fennu_mag_marks.dds),
+-- drawn as an inventory cell layer in the same way the Priler fork draws its
+-- ui_mark_* tags: upper-right corner of the magazine icon.
+local MARK_TEXTURE = {
+    fmj = "ui_fennu_mark_fmj",
+    ap = "ui_fennu_mark_ap",
+    hp = "ui_fennu_mark_hp",
+    buck = "ui_fennu_mark_buck",
+    slug = "ui_fennu_mark_slug",
+}
+local SLOT_W, SLOT_H = 30, 14
+local MARK_SCALE = 0.85
+local PAD_X, PAD_Y = 3, 0
+
+local function draw_mark_layer(self, ele, base, texture, sec)
+    local xml = _G.utils_xml
+    local ratio = xml.screen_ratio and xml.screen_ratio() or 1
+    local scale = (self.grid_size or 50) / 50
+    local axis = xml.get_item_axis and xml.get_item_axis(sec)
+    local axis_w = (axis and axis.w) or 50
+    local w = SLOT_W * MARK_SCALE
+    local h = SLOT_H * MARK_SCALE
+    local x = (axis_w - w) - PAD_X
+    local y = PAD_Y
+
+    local rot = ele:GetHeading() > 0
+    local x_s = x * ratio * scale
+    local y_s = y * scale
+    local w_s = w * ratio * scale
+    local h_s = h * scale
+    local w_off = w_s / 2
+    local h_off = h_s / 2
+
+    if rot then
+        local w_b, h_b = base:GetWidth(), base:GetHeight()
+        local x_st = (w_b / 2) - (h_b / 2)
+        local y_st = h_b + x_st
+        x_s = x_st + (y * ratio * scale)
+        y_s = y_st - (x * scale)
+        w_s = w * scale
+        h_s = h * scale
+        w_off = (h_s - h_s * ratio / 2)
+        h_off = -w_s / 2
+    end
+
+    ele:InitTexture(texture)
+    ele:SetStretchTexture(true)
+    ele:SetWndPos(_G.vector2():set(x_s + w_off, y_s + h_off))
+    ele:SetWndSize(_G.vector2():set(w_s, h_s))
+    ele:Show(true)
+end
+
+local function hook_badges()
+    if badge_hooked then return end
+    local cls = _G.utils_ui and _G.utils_ui.UICellItem
+    if not (cls and type(cls.Add_Layers) == "function") then
+        printf("[fennu_mag_marks] skipped: inventory cell API unavailable")
+        return
+    end
+    local base = cls.Add_Layers
+    cls.Add_Layers = function(self, xml, obj, sec, clsid)
+        local ok, err = pcall(function()
+            local id = self.showcase == 0 and self.ID or nil
+            if not id and type(obj) == "userdata" and obj.id then
+                id = obj:id()
+            end
+            local marks = active_marks()
+            local mark = id and marks and marks.get_mark(id) or nil
+            local texture = mark and MARK_TEXTURE[mark] or nil
+            if texture and self.ico and self.GetXML then
+                xml = xml or self:GetXML()
+                if xml and not self.fennu_mark_layer then
+                    self.fennu_mark_layer = xml:InitStatic(self.path .. ":" .. self.cx .. ":pic", self.ico)
+                end
+                if self.fennu_mark_layer then
+                    draw_mark_layer(self, self.fennu_mark_layer, self.ico, texture, sec)
+                end
+            elseif self.fennu_mark_layer then
+                self.fennu_mark_layer:Show(false)
+            end
+        end)
+        if not ok then
+            printf("[fennu_mag_marks] badge error: %s", tostring(err))
+        end
+        return base(self, xml, obj, sec, clsid)
+    end
+    badge_hooked = true
+end
+
+local function pin_menu_property()
+    local gui = _G.ui_inventory and _G.ui_inventory.GUI
+    if not gui then return false end
+
+    local slot = gui.custom_functor_names and gui.custom_functor_names[FUNCTOR_NAME]
+    if not slot then return false end
+
+    local prop = gui.properties and gui.properties["custom_" .. slot]
+    if not prop then return false end
+
+    -- spairs() orders the menu by this index; a negative index puts our entry
+    -- above every built-in property without changing the other entries.
+    prop.index = -1
+    return true
+end
+
+local pin_started = false
+local callback_registered = false
+
+local function schedule_pin()
+    if pin_started then return end
+    pin_started = true
+
+    local tries = 0
+    CreateTimeEvent("fennu_mag_mark", "pin_menu", 0.1, function()
+        tries = tries + 1
+        if pin_menu_property() then return true end
+        return tries >= 50
+    end)
+end
+
+local function on_first_update()
+    if pin_menu_property() then return end
+    schedule_pin()
+end
+
+function on_game_start()
+    if not (
+        _G.magazine_binder
+        and _G.custom_functor_autoinject
+        and _G.ui_inventory
+        and _G.utils_ui
+        and _G.fennu_mag_marks
+    ) then
+        printf("[fennu_mag_marks] skipped: missing dependency")
+        return
+    end
+
+    -- A global mag_marks module means the Priler fork (or another marks mod)
+    -- already owns the marks. Do not register a second menu in that case.
+    if _G.mag_marks ~= nil then
+        printf("[fennu_mag_marks] skipped: another mag_marks module is active")
+        return
+    end
+
+    _G.custom_functor_autoinject.add_functor(
+        FUNCTOR_NAME,
+        can_show,
+        name_for,
+        can_show,
+        open_mark_menu
+    )
+
+    hook_tooltip()
+    hook_badges()
+    printf("[fennu_mag_marks] menu, tooltip and icon badges registered")
+
+    pin_started = false
+    if not callback_registered then
+        callback_registered = true
+        RegisterScriptCallback("actor_on_first_update", on_first_update)
+    end
+end

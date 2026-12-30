@@ -452,7 +452,10 @@ class AutoloadQueueTests(unittest.TestCase):
                     ui_messages[#ui_messages + 1] = message
                 end
             }
-            ui_mcm = { get = function() return nil end }
+            ui_mcm = { get = function(path)
+                if path == "mags_autoload/ma_reports/report_mode" then return 2 end
+                return nil
+            end }
             utils_obj = { play_sound = function() end }
 
             function make_test_mag(id, section, rounds)
@@ -610,6 +613,7 @@ class AutoloadQueueTests(unittest.TestCase):
             end
             level = { object_by_id = function(id) return items_by_id[id] end }
             ui_mcm.get = function(path)
+                if path == "mags_autoload/ma_reports/report_mode" then return 2 end
                 if path == "mags_autoload/ma_autoload/weapon_refill_immersive_check" then
                     return true
                 end
@@ -792,6 +796,7 @@ class AutoloadQueueTests(unittest.TestCase):
                 if key == "load_behavior" then return 0 end
             end }
             ui_mcm.get = function(key)
+                if key == "mags_autoload/ma_reports/report_mode" then return 2 end
                 if key == "mags_autoload/ma_autoload/speed" then return 2 end
                 if key == "magazines/aml_compat/aml_anim_load_speed" then return 1.5 end
                 if key == "magazines/aml_compat/aml_anim_unload_speed" then return 0.5 end
@@ -1172,7 +1177,10 @@ class AutoloadQueueTests(unittest.TestCase):
             sprint_mode = 1
             sprinting = true
             magload_interrupts = 0
-            ui_mcm = { get = function() return sprint_mode end }
+            ui_mcm = { get = function(path)
+                if path == "mags_autoload/ma_reports/report_mode" then return 2 end
+                return sprint_mode
+            end }
             IsMoveState = function(state) return sprinting and state == "mcSprint" end
             RegisterScriptCallback = function() end
             magazines.do_interrupt_magload = function()

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+
+	<string id="st_fennu_mag_mark_menu">
+		<text>Mark magazine</text>
+	</string>
+	<string id="st_fennu_mag_mark_fmj">
+		<text>Mark as FMJ</text>
+	</string>
+	<string id="st_fennu_mag_mark_ap">
+		<text>Mark as AP</text>
+	</string>
+	<string id="st_fennu_mag_mark_hp">
+		<text>Mark as HP</text>
+	</string>
+	<string id="st_fennu_mag_mark_buck">
+		<text>Mark as Buckshot</text>
+	</string>
+	<string id="st_fennu_mag_mark_slug">
+		<text>Mark as Slug</text>
+	</string>
+	<string id="st_fennu_mag_mark_remove">
+		<text>Remove magazine mark</text>
+	</string>
+	<string id="st_fennu_mag_marked_as">
+		<text>Marked as</text>
+	</string>
+
+</string_table>

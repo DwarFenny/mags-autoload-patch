@@ -1,0 +1,13 @@
+<w>
+    <!-- Loading spinner, fill gauge and round counter for Mags Autoload.
+         Textures and frame rects are set in code from our own atlas files. -->
+    <mag_spinner x="0" y="0" width="24" height="24" stretch="1">
+        <texture>ui\fennu_load\spinner_atlas</texture>
+    </mag_spinner>
+    <mag_gauge x="0" y="0" width="36" height="36" stretch="1">
+        <texture>ui\fennu_load\gauge_atlas</texture>
+    </mag_gauge>
+    <mag_load_text x="0" y="0" width="220" height="26" stretch="1">
+        <text align="c" complex_mode="0" font="letterica18" r="255" g="200" b="70" a="255"></text>
+    </mag_load_text>
+</w>

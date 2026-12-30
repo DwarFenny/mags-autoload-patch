@@ -222,11 +222,20 @@
 	<string id="ui_mcm_lst_replace_marked_ammo">
 		<text>Replace existing rounds</text>
 	</string>
-	<string id="ui_mcm_mags_autoload_show_report">
-		<text>Show completion report on screen</text>
+	<string id="ui_mcm_mags_autoload_report_mode">
+		<text>On-screen reports</text>
 	</string>
-	<string id="ui_mcm_mags_autoload_show_report_desc">
-		<text>Show or hide the final summary after autoload finishes or is cancelled. Start and error messages remain visible.</text>
+	<string id="ui_mcm_mags_autoload_report_mode_desc">
+		<text>Choose what Mags Autoload shows on screen. Off: no on-screen reports (default). Important only: final ammo state after loading, unloading, balancing and refilling; technical details and start messages are hidden. Full: all messages as before, without the AML start message.</text>
+	</string>
+	<string id="ui_mcm_lst_report_off">
+		<text>Off</text>
+	</string>
+	<string id="ui_mcm_lst_report_important">
+		<text>Important only</text>
+	</string>
+	<string id="ui_mcm_lst_report_full">
+		<text>Full</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_debug">
 		<text>Debug log</text>

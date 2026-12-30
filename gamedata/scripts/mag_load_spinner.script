@@ -1,0 +1,436 @@
+--[[
+    Fennu Mags Autoload - loading spinner, fill gauge and live round counter.
+
+    Uses the same approach as the Priler spinner: CUITextureStatic widgets
+    (CScriptXmlInit + InitStatic) with a packed atlas texture and frame rects
+    set in code, plus a text static (TextControl):SetText for the counter.
+
+    The textures live in our own mod folder (ui\fennu_load\), so this works
+    with the original GAMMA Mags Reloaded 1.05 host and with the Priler fork.
+    It overrides the shared mag_load_spinner global on purpose and keeps the
+    Priler begin/finish/clear_all API plus click-to-cancel.
+--]]
+
+local active = {} -- [mag_id] = true
+local unloading = {} -- [mag_id] = true
+local hover_fade = {}
+
+local WATCHED_BAGS = { actor_bag = true, actor_trade_bag = true }
+local UNLOAD_SPEED_MULT = 3
+
+local SPINNER_META = { fps = 26, frames = 13, cols = 4, rows = 4, tile = 128 }
+local GAUGE_META = { frames = 64, cols = 8, rows = 8, tile = 128 }
+local SPINNER_TEX = "ui\\fennu_load\\spinner_atlas"
+local GAUGE_TEX = "ui\\fennu_load\\gauge_atlas"
+
+local spinner_xml = nil
+local function get_xml()
+    if not spinner_xml then
+        local ok, x = pcall(function()
+            local xml = CScriptXmlInit()
+            xml:ParseFile("ui_fennu_mag_spinner.xml")
+            return xml
+        end)
+        if ok then
+            spinner_xml = x
+        end
+    end
+    return spinner_xml
+end
+
+local function cfg(key)
+    if not (magazines_mcm and magazines_mcm.get_config) then
+        return nil
+    end
+    local ok, v = pcall(magazines_mcm.get_config, key)
+    if ok then
+        return v
+    end
+    return nil
+end
+
+local cached_aspect = nil
+local function aspect_correction()
+    if not cached_aspect then
+        local w, h = device().width, device().height
+        cached_aspect = (h / w) * (4 / 3)
+    end
+    return cached_aspect
+end
+
+local function spinner_size()
+    return tonumber(cfg("spinner_size")) or 22
+end
+
+local function spinner_alpha()
+    local o = tonumber(cfg("spinner_opacity")) or 90
+    return math.floor(o * 255 / 100)
+end
+
+local function gauge_alpha()
+    local o = tonumber(cfg("gauge_opacity")) or 70
+    return math.floor(o * 255 / 100)
+end
+
+local function set_frame(static, meta, f)
+    local col = f % meta.cols
+    local row = math.floor(f / meta.cols)
+    local x = col * meta.tile
+    local y = row * meta.tile
+    static:SetTextureRect(Frect():set(x, y, x + meta.tile, y + meta.tile))
+end
+
+local function atlas_frame(meta, mult)
+    local speed = tonumber(cfg("spinner_speed")) or 0.6
+    if speed <= 0 then speed = 1 end
+    local per = 1000 / ((meta.fps or 26) * speed)
+    return math.floor(time_global() / per) % (meta.frames or 1)
+end
+
+local function mag_fill(id)
+    if not (magazines and magazines.get_mag_data) then
+        return nil, nil, nil
+    end
+    local md = magazines.get_mag_data(id)
+    if not (md and md.loaded and md.section) then
+        return nil, nil, nil
+    end
+    local cap = SYS_GetParam and SYS_GetParam(2, md.section, "max_mag_size") or 0
+    if not cap or cap <= 0 then
+        return nil, #md.loaded, cap
+    end
+    local pct = #md.loaded / cap
+    if pct < 0 then pct = 0 elseif pct > 1 then pct = 1 end
+    return pct, #md.loaded, cap
+end
+
+local function gauge_frame(pct)
+    return math.floor(pct * (GAUGE_META.frames - 1) + 0.5)
+end
+
+local function make_spinner(ico)
+    if not ico then return nil end
+    local xml = get_xml()
+    if not xml then return nil end
+    local sp = xml:InitStatic("mag_spinner", ico)
+    if not sp then return nil end
+
+    sp:InitTexture(SPINNER_TEX)
+    set_frame(sp, SPINNER_META, atlas_frame(SPINNER_META))
+    local iw, ih = ico:GetWidth(), ico:GetHeight()
+    local sz = math.min(spinner_size(), math.min(iw, ih))
+    if sz < 16 then sz = math.min(iw, ih) end
+    local cw = sz * aspect_correction()
+    sp:SetWndSize(vector2():set(cw, sz))
+    sp:SetWndPos(vector2():set((iw - cw) / 2, (ih - sz) / 2))
+    sp:SetStretchTexture(true)
+    sp:SetTextureColor(GetARGB(spinner_alpha(), 255, 255, 255))
+    sp:Show(true)
+    return sp
+end
+
+local function make_gauge(ico)
+    if not ico then return nil end
+    local xml = get_xml()
+    if not xml then return nil end
+    local g = xml:InitStatic("mag_gauge", ico)
+    if not g then return nil end
+
+    g:InitTexture(GAUGE_TEX)
+    set_frame(g, GAUGE_META, 0)
+    local iw, ih = ico:GetWidth(), ico:GetHeight()
+    local gap = tonumber(cfg("gauge_gap")) or 3
+    local sz = math.min(spinner_size() + gap * 2, math.min(iw, ih))
+    local cw = sz * aspect_correction()
+    g:SetWndSize(vector2():set(cw, sz))
+    g:SetWndPos(vector2():set((iw - cw) / 2, (ih - sz) / 2))
+    g:SetStretchTexture(true)
+    g:SetTextureColor(GetARGB(gauge_alpha(), 255, 255, 255))
+    g:Show(true)
+    return g
+end
+
+local function drop_cell_overlays(ci)
+    if ci.__fennu_spin then
+        ci.__fennu_spin:Show(false)
+        ci.__fennu_spin = nil
+    end
+    if ci.__fennu_gauge then
+        ci.__fennu_gauge:Show(false)
+        ci.__fennu_gauge = nil
+    end
+    if ci.__fennu_cross then
+        ci.__fennu_cross:Show(false)
+        ci.__fennu_cross = nil
+    end
+    if ci.ico then
+        ci.ico:SetTextureColor(GetARGB(255, 255, 255, 255))
+    end
+    local id = ci.ID and tonumber(ci.ID)
+    if id then
+        hover_fade[id] = nil
+    end
+end
+
+local function update_container(cc)
+    if not (cc and cc.cell) then return false end
+    local still = false
+    for i = 1, #cc.cell do
+        local ci = cc.cell[i]
+        if ci and ci.ico and ci.ID then
+            local id = tonumber(ci.ID)
+            if id and active[id] then
+                if not ci.__fennu_spin then
+                    ci.__fennu_spin = make_spinner(ci.ico)
+                else
+                    ci.__fennu_spin:Show(true)
+                end
+                local g_on = cfg("gauge_enable") ~= false
+                if g_on then
+                    if not ci.__fennu_gauge then
+                        ci.__fennu_gauge = make_gauge(ci.ico)
+                    else
+                        ci.__fennu_gauge:Show(true)
+                    end
+                    if ci.__fennu_gauge then
+                        local pct = mag_fill(id)
+                        if pct then
+                            set_frame(ci.__fennu_gauge, GAUGE_META, gauge_frame(pct))
+                        end
+                    end
+                elseif ci.__fennu_gauge then
+                    ci.__fennu_gauge:Show(false)
+                    ci.__fennu_gauge = nil
+                end
+                still = true
+            elseif ci.__fennu_spin or ci.__fennu_gauge or ci.__fennu_cross then
+                drop_cell_overlays(ci)
+            end
+        end
+    end
+    return still
+end
+
+-- Field HUD: central spinner + fill gauge + live "loaded / capacity" counter
+class("fennu_mag_field_dlg")(CUIScriptWnd)
+function fennu_mag_field_dlg:__init()
+    super()
+end
+function fennu_mag_field_dlg:__finalize() end
+
+local field_dlg, field_spin, field_gauge, field_text
+local field_visible = false
+
+local function build_field()
+    if field_dlg then return true end
+    local hud = get_hud and get_hud()
+    if not hud then return false end
+    local xml = get_xml()
+    if not xml then return false end
+    field_dlg = fennu_mag_field_dlg()
+    field_dlg:SetWndRect(Frect():set(0, 0, 1024, 768))
+    field_gauge = xml:InitStatic("mag_gauge", field_dlg)
+    field_spin = xml:InitStatic("mag_spinner", field_dlg)
+    field_text = xml:InitStatic("mag_load_text", field_dlg)
+    if not (field_spin and field_gauge and field_text) then
+        field_dlg = nil
+        return false
+    end
+    field_spin:InitTexture(SPINNER_TEX)
+    field_gauge:InitTexture(GAUGE_TEX)
+    field_spin:SetStretchTexture(true)
+    field_gauge:SetStretchTexture(true)
+    field_dlg:Show(false)
+    hud:AddDialogToRender(field_dlg)
+    return true
+end
+
+local function layout_field()
+    local ac = aspect_correction()
+    local size = tonumber(cfg("field_hud_size")) or 32
+    local cx = 512 + (tonumber(cfg("field_hud_x_offset")) or 0)
+    local cy = 620 + (tonumber(cfg("field_hud_y_offset")) or 0)
+    local gap = (tonumber(cfg("gauge_gap")) or 3) * (size / 22)
+    local gpx = size + gap * 2
+
+    local sw, sh = size * ac, size
+    field_spin:SetWndSize(vector2():set(sw, sh))
+    field_spin:SetWndPos(vector2():set(cx - sw / 2, cy - sh / 2))
+    local gw, gh = gpx * ac, gpx
+    field_gauge:SetWndSize(vector2():set(gw, gh))
+    field_gauge:SetWndPos(vector2():set(cx - gw / 2, cy - gh / 2))
+    local tw, th = 220, 26
+    field_text:SetWndSize(vector2():set(tw, th))
+    field_text:SetWndPos(vector2():set(cx - tw / 2, cy + gpx / 2 + 4))
+end
+
+local function field_show()
+    if not build_field() then return end
+    if not field_visible then
+        layout_field()
+        field_dlg:Show(true)
+        field_visible = true
+    end
+end
+
+local function field_hide()
+    if field_visible and field_dlg then
+        field_dlg:Show(false)
+    end
+    field_visible = false
+end
+
+local function hide_all_cells()
+    local m = GetActorMenu and GetActorMenu()
+    if not m then return end
+    for cc_id in pairs(WATCHED_BAGS) do
+        local cc = m.CC and m.CC[cc_id]
+        if cc and cc.cell then
+            for i = 1, #cc.cell do
+                local ci = cc.cell[i]
+                if ci and (ci.__fennu_spin or ci.__fennu_gauge or ci.__fennu_cross) then
+                    drop_cell_overlays(ci)
+                end
+            end
+        end
+    end
+end
+
+local function first_active()
+    for id in pairs(active) do return id end
+end
+
+local function tick_impl()
+    local id = first_active()
+    if not id then
+        if field_visible then field_hide() end
+        hide_all_cells()
+        return
+    end
+
+    local f_load = atlas_frame(SPINNER_META, 1)
+    local f_unload = atlas_frame(SPINNER_META, UNLOAD_SPEED_MULT)
+
+    local m = GetActorMenu and GetActorMenu()
+    if m and m:IsShown() then
+        field_hide()
+        for cc_id in pairs(WATCHED_BAGS) do
+            local cc = m.CC and m.CC[cc_id]
+            if cc and cc.cell then
+                update_container(cc)
+                for i = 1, #cc.cell do
+                    local ci = cc.cell[i]
+                    if ci and ci.ID then
+                        local cid = tonumber(ci.ID)
+                        if cid and active[cid] and ci.__fennu_spin then
+                            set_frame(ci.__fennu_spin, SPINNER_META, unloading[cid] and f_unload or f_load)
+                        end
+                    end
+                end
+            end
+        end
+    else
+        field_show()
+        if field_spin then
+            set_frame(field_spin, SPINNER_META, unloading[id] and f_unload or f_load)
+            field_spin:SetTextureColor(GetARGB(spinner_alpha(), 255, 255, 255))
+            local pct, loaded, cap = mag_fill(id)
+            if pct and cfg("gauge_enable") ~= false then
+                set_frame(field_gauge, GAUGE_META, gauge_frame(pct))
+                field_gauge:Show(true)
+                field_gauge:SetTextureColor(GetARGB(gauge_alpha(), 255, 255, 255))
+            else
+                field_gauge:Show(false)
+            end
+            local tc = field_text:TextControl()
+            if tc then
+                if loaded and cap then
+                    tc:SetText(string.format("%d / %d", loaded, cap))
+                else
+                    tc:SetText("")
+                end
+            end
+        end
+    end
+end
+
+local function tick()
+    local ok, err = pcall(tick_impl)
+    if not ok then
+        printf("[mag_load_spinner] error: %s", tostring(err))
+    end
+end
+
+-- hooks
+local hooked = false
+local watched_bags = WATCHED_BAGS
+
+local function install_hooks()
+    if hooked or not (utils_ui and utils_ui.UICellContainer and utils_ui.UICellContainer.Update) then
+        return
+    end
+    hooked = true
+    local base_update = utils_ui.UICellContainer.Update
+    function utils_ui.UICellContainer:Update(item_info, no_info, hide)
+        if watched_bags[self.ID] and (next(active) or self.__fennu_spin_dirty) then
+            self.__fennu_spin_dirty = update_container(self)
+        end
+        local result = base_update(self, item_info, no_info, hide)
+        if watched_bags[self.ID] and (next(active) or self.__fennu_spin_dirty) then
+            update_container(self)
+        end
+        return result
+    end
+
+    local base_kb = utils_ui.UICellContainer.OnKeyboard
+    if base_kb then
+        function utils_ui.UICellContainer:OnKeyboard(dik, keyboard_action)
+            if dik == DIK_keys.MOUSE_1
+                and keyboard_action == ui_events.WINDOW_KEY_PRESSED
+                and watched_bags[self.ID]
+                and next(active)
+                and self.hover and self.hover.idx then
+                local ci = self.cell[self.hover.idx]
+                local id = ci and ci.ID and tonumber(ci.ID)
+                if id and active[id] and magazines and magazines.do_interrupt_magload then
+                    if magazines.vet_next_magload_cancel then
+                        magazines.vet_next_magload_cancel()
+                    end
+                    magazines.do_interrupt_magload()
+                end
+                return true
+            end
+            return base_kb(self, dik, keyboard_action)
+        end
+    end
+    printf("[mag_load_spinner] spinner, gauge and counter registered")
+end
+
+-- public API
+function begin(id, is_unload)
+    if not id then return end
+    id = tonumber(id) or id
+    active[id] = true
+    unloading[id] = is_unload and true or nil
+end
+
+function finish(id)
+    if not id then return end
+    id = tonumber(id) or id
+    active[id] = nil
+    unloading[id] = nil
+    hover_fade[id] = nil
+end
+
+function clear_all()
+    active = {}
+    unloading = {}
+    hover_fade = {}
+    hide_all_cells()
+    field_hide()
+end
+
+function on_game_start()
+    install_hooks()
+    RegisterScriptCallback("actor_on_update", tick)
+end

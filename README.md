@@ -25,17 +25,42 @@ Reloaded and, optionally, Animated Magazine Loading (AML).
   *Use without opening the inventory* in MCM, then hold **Alt** (or Ctrl, Shift,
   or any key you bind) with the Autoload / Balance / Unload key, or choose
   *Key alone* to use the key with no combination.
+- **Magazine marks** (built in): right-click a magazine in the inventory and
+  choose the first entry, **Mark magazine**, to set FMJ, AP or HP (Buckshot, Slug
+  or AP for shotguns). The magazine icon shows a colored label such as `FMJ`,
+  and the tooltip shows a colored line such as `Marked as FMJ`. The mark is
+  stored in the magazine data and survives weapon insertion and save/load. This
+  also works with the original GAMMA Mags Reloaded by Andtheherois, which has no
+  mark menu of its own; the mod shows no second menu when the Priler fork
+  already provides one.
+- **Loading spinner and counter:** while magazines are loaded or unloaded, an
+  animated amber radiation spinner and a fill gauge appear on the active
+  magazine icon, and a spinner with a live `loaded / capacity` round counter
+  appears in the middle of the screen. The counter color matches the spinner.
+  The spinner uses our own textures.
+- **AML on the original host:** the original GAMMA Mags Reloaded by
+  Andtheherois does not expose the AML API. This mod adds the needed
+  compatibility at runtime, so Animated Magazine Loading works without the
+  Priler fork and without editing the original mod files.
 
 ### Install
 
 1. Download the ZIP from [Releases](https://github.com/DwarFenny/mags-autoload-patch/releases).
 2. In MO2: **Install a mod from archive**, select the ZIP, enable the mod.
 
-**Requires** GAMMA Mags Reloaded 1.05. **For AML:** in Mags Reloaded MCM enable
-**AML Compatibility** and set **Load behavior** to **Individual**; in MO2 place
+**Requires** GAMMA Mags Reloaded: the original 1.05 by Andtheherois or the
+Priler 1.05 fork. **For AML:** the mod adds AML compatibility automatically for
+the original host. Set **Load behavior** to **Individual** in Mags Reloaded MCM.
+On the Priler fork, also enable **AML Compatibility** there; in MO2 place
 **[Working for Animated Magazine Load]** below **GAMMA.Mags.Reloaded-1.05**.
 
-The `v0.3.0-rc.1` MO2 archive is an optional pre-release for testing, not a stable update.
+Links:
+- https://github.com/Priler/GAMMA-Mags-Reloaded <- recommended fork with its own spinner and marks
+- https://github.com/Verdatim25/Dynamic-Reload-Speeds
+- https://www.moddb.com/addons/ammocheck-enhanced
+- https://www.moddb.com/mods/stalker-anomaly/addons/animated-magazine-loading-beta
+
+The `v0.4.0-rc.3` MO2 archive is an optional pre-release for testing, not a stable update.
 
 ### Settings and troubleshooting
 
@@ -81,17 +106,41 @@ Mags Reloaded i, opcjonalnie, z Animated Magazine Loading (AML).
   włącz w MCM *Używaj bez otwierania ekwipunku*, potem przytrzymaj **Alt** (albo
   Ctrl, Shift lub własny klawisz) razem z klawiszem Autoload / Balansowanie /
   Rozładowanie, albo wybierz *Sam klawisz*, żeby użyć klawisza bez kombinacji.
+- **Oznaczenia magazynków** (wbudowane): kliknij magazynek PPM w ekwipunku i
+  wybierz pierwszą pozycję, **Oznacz magazynek**, żeby ustawić FMJ, AP lub HP
+  (dla strzelb śrut, loftka lub AP). Podpowiedź magazynka pokazuje kolorową
+  linię, np. `Oznaczono jako FMJ`. Oznaczenie zapisuje się w danych magazynka
+  i przetrwa włożenie do broni oraz zapis/wczytanie. Działa też z oryginalnym
+  GAMMA Mags Reloaded Andtheheroisa, który nie ma własnego menu oznaczeń; mod
+  nie pokazuje drugiego menu, gdy fork Prilera już je zapewnia.
+- **Spinner i licznik naboi:** podczas ładowania lub rozładowywania magazynków
+  na ikonie aktywnego magazynka pojawia się bursztynowy spinner (obracający się
+  znak promieniowania), a na środku ekranu spinner z licznikiem naboi na żywo
+  `załadowane / pojemność`. Kolor licznika pasuje do spinnera. Spinner korzysta
+  z własnych tekstur.
+- **AML na oryginalnym hoście:** oryginalny GAMMA Mags Reloaded Andtheheroisa
+  nie udostępnia API AML. Mod dodaje potrzebną kompatybilność w czasie gry, więc
+  Animated Magazine Loading działa bez forka Prilera i bez edycji plików
+  oryginalnego moda.
 
 ### Instalacja
 
 1. Pobierz ZIP z zakładki [Releases](https://github.com/DwarFenny/mags-autoload-patch/releases).
 2. W MO2: **Install a mod from archive**, wskaż ZIP, włącz mod.
 
-**Wymaga** GAMMA Mags Reloaded 1.05. **Dla AML:** w MCM Mags Reloaded włącz
-**AML Compatibility** i ustaw **Load behavior** na **Individual**; w MO2 umieść
+**Wymaga** GAMMA Mags Reloaded: oryginalnego 1.05 od Andtheheroisa albo forka
+Prilera 1.05. **Dla AML:** mod automatycznie dodaje kompatybilność z AML dla
+oryginalnego hosta. W MCM Mags Reloaded ustaw **Load behavior** na **Individual**.
+Na forku Prilera włącz tam też **AML Compatibility**; w MO2 umieść
 **[Working for Animated Magazine Load]** poniżej **GAMMA.Mags.Reloaded-1.05**.
 
-Archiwum MO2 `v0.3.0-rc.1` jest opcjonalną wersją testową, nie stabilną aktualizacją.
+Linki:
+- https://github.com/Priler/GAMMA-Mags-Reloaded <- polecany fork z własnym spinnerem i oznaczeniami
+- https://github.com/Verdatim25/Dynamic-Reload-Speeds
+- https://www.moddb.com/addons/ammocheck-enhanced
+- https://www.moddb.com/mods/stalker-anomaly/addons/animated-magazine-loading-beta
+
+Archiwum MO2 `v0.4.0-rc.3` jest opcjonalną wersją testową, nie stabilną aktualizacją.
 
 ### Ustawienia i rozwiązywanie problemów
 

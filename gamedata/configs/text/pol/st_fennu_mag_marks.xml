@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="windows-1250"?>
+<string_table>
+
+	<string id="st_fennu_mag_mark_menu">
+		<text>Oznacz magazynek</text>
+	</string>
+	<string id="st_fennu_mag_mark_fmj">
+		<text>Oznacz jako FMJ</text>
+	</string>
+	<string id="st_fennu_mag_mark_ap">
+		<text>Oznacz jako AP</text>
+	</string>
+	<string id="st_fennu_mag_mark_hp">
+		<text>Oznacz jako HP</text>
+	</string>
+	<string id="st_fennu_mag_mark_buck">
+		<text>Oznacz jako śrut</text>
+	</string>
+	<string id="st_fennu_mag_mark_slug">
+		<text>Oznacz jako loftka</text>
+	</string>
+	<string id="st_fennu_mag_mark_remove">
+		<text>Usuń oznaczenie magazynku</text>
+	</string>
+	<string id="st_fennu_mag_marked_as">
+		<text>Oznaczono jako</text>
+	</string>
+
+</string_table>

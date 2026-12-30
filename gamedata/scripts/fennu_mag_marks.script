@@ -1,0 +1,207 @@
+--[[
+    Fennu magazine marks
+    Stores an ammo-group mark on a magazine object through Mags Reloaded data.
+    The mark is kept in the magazine data table, so it follows the magazine
+    into a weapon, back out, and through save/load.
+--]]
+
+local LABELS = {
+    fmj = "st_fennu_mag_mark_fmj",
+    ap = "st_fennu_mag_mark_ap",
+    hp = "st_fennu_mag_mark_hp",
+    buck = "st_fennu_mag_mark_buck",
+    slug = "st_fennu_mag_mark_slug",
+}
+
+local GENERAL_MARKS = { "fmj", "ap", "hp" }
+local SHOTGUN_MARKS = { "buck", "slug", "ap" }
+local CORE_MARKS = { fmj = true, ap = true, hp = true, buck = true, slug = true }
+
+local shotgun_cache = {}
+local sniper_cache = {}
+
+local function section_of(mag)
+    if type(mag) == "string" then return mag end
+    return mag and mag:section() or nil
+end
+
+local function compatible_list(mag)
+    if not (mag and magazine_binder and magazine_binder.get_magazine_caliber) then return nil end
+    return magazine_binder.get_magazine_caliber(mag)
+end
+
+function get_mark(id)
+    if not (id and magazine_binder and magazine_binder.get_data) then return nil end
+    local data = magazine_binder.get_data(id)
+    if not data then return nil end
+    return data.mark
+end
+
+function is_marked(id)
+    return get_mark(id) ~= nil
+end
+
+function set_mark(id, mark)
+    if not (id and magazine_binder and magazine_binder.get_data and magazine_binder.set_data) then return end
+    if mark ~= nil and not CORE_MARKS[mark] then
+        mark = nil
+    end
+
+    local data = magazine_binder.get_data(id)
+    if not data then
+        local obj = level.object_by_id(id)
+        if not obj then return end
+        data = {
+            section = obj:section(),
+            loaded = {},
+            is_weapon = false,
+        }
+    end
+
+    if data.mark == mark then return end
+    data.mark = mark
+    magazine_binder.set_data(id, data)
+end
+
+function is_shotgun_mag(mag)
+    local sec = section_of(mag)
+    if not sec then return false end
+
+    local cached = shotgun_cache[sec]
+    if cached ~= nil then return cached end
+
+    local result = false
+    local classes = fennu_ammo_classes
+    local list = compatible_list(mag)
+    if classes and list then
+        for i = 1, #list do
+            local group = classes.classify(list[i])
+            if group == "buck" or group == "slug" then
+                result = true
+                break
+            end
+        end
+    end
+
+    shotgun_cache[sec] = result
+    return result
+end
+
+function is_sniper_mag(mag)
+    local sec = section_of(mag)
+    if not sec then return false end
+
+    local cached = sniper_cache[sec]
+    if cached ~= nil then return cached end
+
+    local result = false
+    local classes = fennu_ammo_classes
+    local list = compatible_list(mag)
+    if classes and list then
+        for i = 1, #list do
+            if classes.is_sniper_caliber(list[i]) then
+                result = true
+                break
+            end
+        end
+    end
+
+    sniper_cache[sec] = result
+    return result
+end
+
+function allowed_marks_for(mag)
+    local keys = is_shotgun_mag(mag) and SHOTGUN_MARKS or GENERAL_MARKS
+    local out = {}
+    for i = 1, #keys do
+        local key = keys[i]
+        out[i] = { key = key, label = LABELS[key] }
+    end
+    return out
+end
+
+local function compatible_lookup(mag)
+    local list = compatible_list(mag)
+    if not list then return nil end
+    local set = {}
+    for i = 1, #list do
+        set[list[i]] = true
+    end
+    return list, set
+end
+
+function find_best_ammo(mag, mark)
+    if not (mag and mark and db and db.actor) then return nil end
+    local classes = fennu_ammo_classes
+    if not classes then return nil end
+    local _, compatible = compatible_lookup(mag)
+    if not compatible then return nil end
+
+    local totals, samples = {}, {}
+    db.actor:iterate_inventory(function(owner, item)
+        if not IsAmmo(item) then return end
+        local sec = item:section()
+        if not compatible[sec] then return end
+        if not classes.in_group(sec, mark) then return end
+        totals[sec] = (totals[sec] or 0) + (item:ammo_get_count() or 0)
+        samples[sec] = samples[sec] or item
+    end)
+
+    local best_sec, best_count = nil, 0
+    for sec, count in pairs(totals) do
+        if count > best_count then
+            best_sec, best_count = sec, count
+        end
+    end
+
+    return best_sec and samples[best_sec] or nil
+end
+
+function find_auto_ammo(mag)
+    if not (mag and db and db.actor) then return nil end
+    local classes = fennu_ammo_classes
+    if not classes then return nil end
+    local _, compatible = compatible_lookup(mag)
+    if not compatible then return nil end
+
+    local totals, samples = {}, {}
+    db.actor:iterate_inventory(function(owner, item)
+        if not IsAmmo(item) then return end
+        local sec = item:section()
+        if not compatible[sec] then return end
+        totals[sec] = (totals[sec] or 0) + (item:ammo_get_count() or 0)
+        samples[sec] = samples[sec] or item
+    end)
+
+    local function pick_group(filter)
+        local best_sec, best_count = nil, 0
+        for sec, count in pairs(totals) do
+            if count > best_count and filter(classes.classify(sec)) then
+                best_sec, best_count = sec, count
+            end
+        end
+        return best_sec and samples[best_sec] or nil
+    end
+
+    -- A partly loaded magazine keeps the group already inside it.
+    local id = mag:id()
+    local data = magazine_binder.get_data(id)
+    if data and data.loaded and #data.loaded > 0 then
+        local dominant = magazines and magazines.get_dominant_round
+            and magazines.get_dominant_round(data.loaded)
+        local inside = dominant and classes.classify(dominant)
+        if inside and CORE_MARKS[inside] then
+            local same = pick_group(function(group) return group == inside end)
+            if same then return same end
+        end
+    end
+
+    local best = nil
+    for sec, count in pairs(totals) do
+        local group = classes.classify(sec)
+        if CORE_MARKS[group] and (not best or count > best.count) then
+            best = { count = count, item = samples[sec] }
+        end
+    end
+    return best and best.item or nil
+end

@@ -1,0 +1,178 @@
+--[[
+    Fennu ammo classes
+    Classifies GAMMA / BaS ammo sections into the groups used by magazine marks.
+    No dependency on other mods. Exposes the same API expected by Mags Autoload.
+--]]
+
+local GROUPS = {
+    fmj = true,
+    ap = true,
+    hp = true,
+    buck = true,
+    slug = true,
+}
+
+-- Sections whose names need an explicit decision because the generic tokens
+-- are misleading or because the whole caliber has one logical role.
+local SPECIAL = {
+    ["9x19_pbp"] = "hp",          -- JHP +P
+    ["9x39_pab9"] = "fmj",        -- SP-5 ball
+    ["9x21_sp10"] = "ap",
+    ["5.56x45_ss190"] = "ap",
+    ["5.7x28_ss190"] = "ap",
+    ["5.7x28_ss195"] = "fmj",
+    ["9x18_pmm"] = "other",       -- +P, not a dedicated AP round
+    ["5.45x39_ep"] = "other",
+    ["7.62x54_7h1"] = "other",
+    ["7.62x54_7h14"] = "ap",
+    ["12.7x55_ap"] = "ap",
+    ["12.7x55_fmj"] = "fmj",
+    ["11.43x23_fmj"] = "fmj",
+    ["11.43x23_hydro"] = "hp",
+    ["357_hp_mag"] = "hp",
+    ["12x70_buck"] = "buck",
+    ["12x70_buck_self"] = "buck",
+    ["20x70_buck"] = "buck",
+    ["12x76_zhekan"] = "slug",
+    ["12x76_zhekan_heli"] = "slug",
+    ["12x76_bull"] = "ap",
+    ["12x76_dart"] = "ap",
+    ["23x75_shrapnel"] = "slug",
+    ["23x75_barrikada"] = "ap",
+    ["23_eco"] = "slug",
+    ["338_federal"] = "ap",
+    ["50_bmg"] = "ap",
+    ["magnum_300"] = "ap",
+    ["7.62x25_p"] = "fmj",
+    ["7.62x25_ps"] = "fmj",
+    ["4.6x30_fmj"] = "fmj",
+}
+
+local cache = {}
+
+local function normalize(section)
+    local s = string.lower(tostring(section or ""))
+    s = s:gsub("^ammo_", "")
+    s = s:gsub("_verybad$", "")
+    s = s:gsub("_bad$", "")
+    return s
+end
+
+local function from_section(section)
+    local s = normalize(section)
+    if SPECIAL[s] then
+        return SPECIAL[s]
+    end
+
+    -- Bullets with a dedicated armor-piercing token.
+    if s:find("_ap", 1, true) or s:find("_bp", 1, true) or s:find("_pp", 1, true)
+        or s:find("sp10", 1, true) or s:find("ss190", 1, true)
+        or s:find("7h14", 1, true) or s:find("barrikada", 1, true)
+        or s:find("_dart", 1, true) or s:find("_bull", 1, true) then
+        return "ap"
+    end
+
+    if s:find("_hp", 1, true) or s:find("jhp", 1, true) or s:find("hydro", 1, true) then
+        return "hp"
+    end
+
+    if s:find("slug", 1, true) or s:find("zhekan", 1, true)
+        or s:find("shrapnel", 1, true) or s:find("_eco", 1, true) then
+        return "slug"
+    end
+
+    if s:find("buck", 1, true) or s:find("_shot", 1, true) then
+        return "buck"
+    end
+
+    if s:find("_fmj", 1, true) or s:find("_ball", 1, true)
+        or s:find("_ps", 1, true) or s:match("_p$") then
+        return "fmj"
+    end
+
+    return nil
+end
+
+local function translated_name(section)
+    if not (ui_item and ui_item.get_sec_short_name) then return nil end
+    local ok, key = pcall(ui_item.get_sec_short_name, section)
+    if not ok or not key then return nil end
+    local ok2, text = pcall(game.translate_string, key)
+    if not ok2 or not text or text == "" then return nil end
+    local lower = string.lower(text)
+    if lower:sub(1, 3) == "st_" then return nil end
+    return lower
+end
+
+local function from_name(name)
+    if not name or name == "" then return nil end
+
+    local words = " " .. name:gsub("[%p_]+", " ") .. " "
+
+    if words:find(" jhp ", 1, true) or words:find(" hp ", 1, true)
+        or words:find(" hydro ", 1, true) or words:find(" hollow ", 1, true) then
+        return "hp"
+    end
+
+    if words:find(" ap ", 1, true) or words:find(" armor ", 1, true)
+        or words:find(" armour ", 1, true) or words:find(" penetrat", 1, true) then
+        return "ap"
+    end
+
+    if words:find(" buck", 1, true) or words:find(" shot ", 1, true) then
+        return "buck"
+    end
+
+    if words:find(" slug", 1, true) or words:find(" zhekan", 1, true)
+        or words:find(" shrapnel", 1, true) or words:find(" eco ", 1, true) then
+        return "slug"
+    end
+
+    if words:find(" fmj ", 1, true) or words:find(" ball ", 1, true)
+        or words:find(" ps ", 1, true) or words:find(" pst ", 1, true) then
+        return "fmj"
+    end
+
+    return nil
+end
+
+function classify(section)
+    if not section then return "unknown" end
+
+    local cached = cache[section]
+    if cached then return cached end
+
+    local group = from_section(section)
+    if not group then
+        group = from_name(translated_name(section)) or "other"
+    end
+
+    cache[section] = group
+    return group
+end
+
+function in_group(section, group)
+    if not (group and GROUPS[group]) then
+        return false
+    end
+    return classify(section) == group
+end
+
+local SNIPER_TOKENS = {
+    "magnum_300",
+    "338",
+    "50_bmg",
+    "12.7x55",
+    "7.62x54",
+}
+
+function is_sniper_caliber(section)
+    if not section then return false end
+    local s = normalize(section)
+    for i = 1, #SNIPER_TOKENS do
+        if s:find(SNIPER_TOKENS[i], 1, true) then
+            return true
+        end
+    end
+    return false
+end

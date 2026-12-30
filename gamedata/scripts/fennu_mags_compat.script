@@ -1,0 +1,441 @@
+--[[
+    Fennu Mags Autoload - host compatibility for the original GAMMA Mags Reloaded.
+
+    The original 1.05 host does not expose the AML driver seam, single-round
+    helpers or the loading spinner hooks that Mags Autoload and Animated
+    Magazine Loading expect. This module adds those small APIs at runtime
+    without editing any original mod file.
+--]]
+
+local function log(msg, ...)
+    printf("[fennu_mags_compat] " .. msg, ...)
+end
+
+local HOST = {
+    active = false,
+    mode = nil,
+    mag = nil,
+    mag_id = nil,
+    box = nil,
+    ammo_section = nil,
+    capacity = nil,
+    holster_slot = nil,
+    holster_detector = false,
+}
+
+local load_driver = nil
+local installed = false
+local config_compat = false
+local magload_cancel_vetted = false
+
+local function autoload_continue_field_enabled()
+    if ui_mcm and ui_mcm.get then
+        local ok, value = pcall(ui_mcm.get, "mags_autoload/ma_aml/continue_field")
+        if ok and value ~= nil then
+            if value == true then return true end
+            if value == false then return false end
+            return tonumber(value) == 1
+        end
+    end
+    return true
+end
+
+-- The original MCM get_config concatenates def_map[key] without checking it,
+-- so keys used by Autoload/AML that only exist in the Priler fork would raise.
+local function install_config_compat()
+    if config_compat or not (magazines_mcm and magazines_mcm.get_config) then
+        return
+    end
+    config_compat = true
+    local orig = magazines_mcm.get_config
+    magazines_mcm.get_config = function(key, ...)
+        local ok, value = pcall(orig, key, ...)
+        if ok and value ~= nil then
+            return value
+        end
+        if key == "field_load_enable" then
+            return true
+        end
+        if key == "aml_camera_effects" then
+            return false
+        end
+        return nil
+    end
+end
+
+local function invert(tbl)
+    local out = {}
+    for k, v in pairs(tbl or {}) do
+        out[v] = k
+    end
+    return out
+end
+
+local function find_next_box(ammo_section, skip_id)
+    local found = nil
+    if not (db.actor and ammo_section) then
+        return nil
+    end
+    db.actor:iterate_inventory(function(owner, item)
+        if found or not IsAmmo(item) then
+            return
+        end
+        if item:section() == ammo_section and item:id() ~= skip_id then
+            found = item
+        end
+    end)
+    return found
+end
+
+local function holster_for_load()
+    if not db.actor then
+        return
+    end
+    local slot = db.actor:active_slot()
+    if slot and slot ~= 0 then
+        HOST.holster_slot = slot
+        db.actor:activate_slot(0)
+    end
+    if db.actor.active_detector and db.actor:active_detector() then
+        HOST.holster_detector = true
+        db.actor:hide_detector()
+    end
+end
+
+local function restore_holster()
+    if not db.actor then
+        return
+    end
+    if HOST.holster_slot then
+        local slot = HOST.holster_slot
+        HOST.holster_slot = nil
+        if db.actor:active_slot() == 0 then
+            db.actor:activate_slot(slot)
+        end
+    end
+    if HOST.holster_detector then
+        HOST.holster_detector = false
+        if db.actor.show_detector then
+            db.actor:show_detector()
+        end
+    end
+end
+
+local function clear_host_state()
+    HOST.active = false
+    HOST.mode = nil
+    HOST.mag = nil
+    HOST.mag_id = nil
+    HOST.box = nil
+    HOST.ammo_section = nil
+    HOST.capacity = nil
+end
+
+local function reset_spinner()
+    if mag_load_spinner and mag_load_spinner.clear_all then
+        mag_load_spinner.clear_all()
+    end
+end
+
+local function spinner_begin(id, is_unload)
+    if mag_load_spinner and mag_load_spinner.begin then
+        mag_load_spinner.begin(id, is_unload and true or false)
+    end
+end
+
+local function driver_claim(magazine, is_unload, capacity, delay)
+    if not (load_driver and load_driver.claim) then
+        return false
+    end
+    local ok, claimed = pcall(load_driver.claim, magazine, is_unload, capacity, delay)
+    if not ok then
+        log("driver claim error: %s", tostring(claimed))
+        return false
+    end
+    return claimed and true or false
+end
+
+local function load_one_round(magazine, capacity, silent)
+    if not (magazine and magazine_binder) then
+        return true
+    end
+    local id = magazine:id()
+    local mag_data = magazine_binder.get_data(id)
+    if not mag_data or not mag_data.loaded then
+        return true
+    end
+    capacity = capacity or HOST.capacity
+    if not capacity then
+        local sec = mag_data.section or magazine:section()
+        capacity = SYS_GetParam(2, sec, "max_mag_size") or 0
+    end
+    if #mag_data.loaded >= capacity then
+        return true
+    end
+
+    local box = HOST.box
+    if not box then
+        box = find_next_box(HOST.ammo_section, nil)
+        HOST.box = box
+    end
+    if not box then
+        return true
+    end
+
+    local ammo_section = box:section()
+    local count = box:ammo_get_count()
+    if count <= 0 then
+        alife_release(alife_object(box:id()))
+        HOST.box = find_next_box(ammo_section, box:id())
+        box = HOST.box
+        if not box then
+            return true
+        end
+        ammo_section = box:section()
+        count = box:ammo_get_count()
+    end
+
+    HOST.ammo_section = ammo_section
+    if count == 1 then
+        local next_box = find_next_box(ammo_section, box:id())
+        local se_box = alife_object(box:id())
+        if se_box then
+            alife_release(se_box)
+        end
+        HOST.box = next_box
+    else
+        box:ammo_set_count(count - 1)
+    end
+
+    stack.push(mag_data.loaded, ammo_section)
+    magazine_binder.set_data(id, mag_data)
+    if not silent and utils_obj and utils_obj.play_sound then
+        utils_obj.play_sound("magazines\\ammo_load" .. math.random(1, 7))
+    end
+    return #mag_data.loaded >= capacity
+end
+
+local function unload_one_round(magazine, silent)
+    if not (magazine and magazine_binder) then
+        return true
+    end
+    local id = magazine:id()
+    local mag_data = magazine_binder.get_data(id)
+    if not mag_data or not mag_data.loaded or #mag_data.loaded == 0 then
+        return true
+    end
+    local round = stack.pop(mag_data.loaded)
+    magazine_binder.set_data(id, mag_data)
+    if round ~= nil then
+        local actor = db.actor
+        if actor and create_ammo then
+            create_ammo(round, actor:position(), actor:level_vertex_id(), actor:game_vertex_id(), actor:id(), 1)
+        end
+        if not silent and utils_obj and utils_obj.play_sound then
+            utils_obj.play_sound("magazines\\ammo_load" .. math.random(1, 7))
+        end
+    end
+    return #mag_data.loaded == 0
+end
+
+local function begin_mag_load(magazine, ammo_obj)
+    if HOST.active then
+        return false
+    end
+    if not (magazine and ammo_obj and magazine_binder.is_magazine(magazine)) then
+        return false
+    end
+    local accepted = invert(magazine_binder.get_magazine_caliber(magazine))
+    local ammo_sec = ammo_obj:section()
+    if accepted[ammo_sec] == nil then
+        return false
+    end
+
+    local id = magazine:id()
+    local mag_sec = magazine:section()
+    local capacity = SYS_GetParam(2, mag_sec, "max_mag_size") or 20
+    local mag_data = magazine_binder.get_data(id)
+    if not mag_data or not mag_data.loaded or #mag_data.loaded >= capacity then
+        return false
+    end
+
+    local behavior = magazines_mcm and magazines_mcm.get_config and tonumber(magazines_mcm.get_config("load_behavior"))
+    if behavior and behavior ~= 0 then
+        return false
+    end
+
+    if magazines.action_start_magload then
+        magazines.action_start_magload()
+    end
+    local delay = magazines.get_mag_time and magazines.get_mag_time(mag_sec, false) or 0.4
+
+    HOST.active = true
+    HOST.mode = "load"
+    HOST.mag = magazine
+    HOST.mag_id = id
+    HOST.box = ammo_obj
+    HOST.ammo_section = ammo_sec
+    HOST.capacity = capacity
+    spinner_begin(id, false)
+
+    if driver_claim(magazine, false, capacity, delay) then
+        return true
+    end
+
+    clear_host_state()
+    reset_spinner()
+    return false
+end
+
+local function begin_round_loop(magazine, is_unload, capacity, delay)
+    if not magazine then
+        return
+    end
+    local id = magazine:id()
+    local sec = magazine:section()
+    local mag_data = magazine_binder.get_data(id)
+    capacity = capacity or SYS_GetParam(2, sec, "max_mag_size") or 20
+    delay = delay or (magazines.get_mag_time and magazines.get_mag_time(sec, is_unload and true or false) or 0.4)
+
+    HOST.active = true
+    HOST.mode = is_unload and "unload" or "load"
+    HOST.mag = magazine
+    HOST.mag_id = id
+    HOST.box = nil
+    HOST.ammo_section = mag_data and mag_data.section or sec
+    HOST.capacity = capacity
+    spinner_begin(id, is_unload)
+
+    if not driver_claim(magazine, is_unload and true or false, capacity, delay) then
+        clear_host_state()
+        reset_spinner()
+    end
+end
+
+local function install()
+    if installed or not magazines then
+        return
+    end
+    install_config_compat()
+
+    -- A host that already ships the AML seam (Priler fork) needs no shim.
+    if magazines.SEAM_CONTRACT and magazines.register_load_driver then
+        log("host already exposes the AML seam; compat idle")
+        installed = true
+        return
+    end
+
+    local orig = {
+        action_in_progress = magazines.action_in_progress,
+        action_start_magload = magazines.action_start_magload,
+        do_interrupt = magazines.do_interrupt,
+        do_interrupt_magload = magazines.do_interrupt_magload,
+    }
+
+    magazines.SEAM_CONTRACT = 1
+    magazines.get_mag_data = magazines.get_mag_data or magazine_binder.get_data
+    magazines.register_load_driver = function(driver)
+        load_driver = driver
+    end
+    magazines.clear_load_driver = function()
+        load_driver = nil
+    end
+    magazines.get_load_driver = function()
+        return load_driver
+    end
+    magazines.get_loading_box_section = function()
+        return HOST.ammo_section
+    end
+    magazines.vet_next_magload_cancel = function()
+        magload_cancel_vetted = true
+    end
+    magazines.is_loading_mag = function()
+        return HOST.active and true or false
+    end
+    magazines.ensure_load_holster = function()
+        holster_for_load()
+    end
+    magazines.begin_mag_load = begin_mag_load
+    magazines.begin_round_loop = begin_round_loop
+    magazines.load_one_round = load_one_round
+    magazines.unload_one_round = unload_one_round
+
+    magazines.action_in_progress = function(...)
+        if HOST.active then
+            return true
+        end
+        return orig.action_in_progress and orig.action_in_progress(...) or false
+    end
+    magazines.action_start_magload = function(...)
+        if orig.action_start_magload then
+            return orig.action_start_magload(...)
+        end
+    end
+    magazines.do_interrupt = function(...)
+        local was_active = HOST.active
+        clear_host_state()
+        reset_spinner()
+        if orig.do_interrupt then
+            orig.do_interrupt(...)
+        end
+        if was_active and load_driver and load_driver.interrupt then
+            pcall(load_driver.interrupt)
+        end
+    end
+    magazines.do_interrupt_magload = function(...)
+        local vetted = magload_cancel_vetted
+        magload_cancel_vetted = false
+        -- The original host cancels the load on the inventory/quit key. When
+        -- "Continue the queue after closing inventory" is on, keep the load
+        -- alive unless the cancel was requested by our own code (spinner).
+        if HOST.active and not vetted and autoload_continue_field_enabled() then
+            return
+        end
+        if HOST.active then
+            magazines.do_interrupt()
+            return
+        end
+        if orig.do_interrupt_magload then
+            return orig.do_interrupt_magload(...)
+        end
+    end
+
+    installed = true
+    log("host compatibility installed (AML seam, round API, spinner hooks)")
+end
+
+local function apply_driver()
+    install_config_compat()
+    if not (magazines and magazines.register_load_driver and magazines.get_load_driver) then
+        return
+    end
+    if magazines_aml and magazines_aml.get_driver and magazines_aml.CONTRACT == magazines.SEAM_CONTRACT then
+        local driver = magazines_aml.get_driver()
+        if driver and magazines.get_load_driver() ~= driver then
+            magazines.register_load_driver(driver)
+            log("AML driver registered")
+        end
+    end
+end
+
+local function on_update()
+    if HOST.active then
+        return
+    end
+    if HOST.holster_slot or HOST.holster_detector then
+        local menu = GetActorMenu and GetActorMenu()
+        local menu_open = menu and menu:IsShown()
+        local driver_animating = load_driver and load_driver.is_animating and load_driver.is_animating()
+        if not menu_open and not driver_animating then
+            restore_holster()
+        end
+    end
+end
+
+function on_game_start()
+    install()
+    apply_driver()
+    RegisterScriptCallback("actor_on_first_update", apply_driver)
+    RegisterScriptCallback("on_option_change", apply_driver)
+    RegisterScriptCallback("actor_on_update", on_update)
+end

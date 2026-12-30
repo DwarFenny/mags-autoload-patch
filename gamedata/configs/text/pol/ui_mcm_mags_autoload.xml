@@ -222,11 +222,20 @@
 	<string id="ui_mcm_lst_replace_marked_ammo">
 		<text>Zast¹p obecn¹ amunicjê</text>
 	</string>
-	<string id="ui_mcm_mags_autoload_show_report">
-		<text>Poka¿ raport zakoñczenia na ekranie</text>
+	<string id="ui_mcm_mags_autoload_report_mode">
+		<text>Raporty na ekranie</text>
 	</string>
-	<string id="ui_mcm_mags_autoload_show_report_desc">
-		<text>Poka¿ lub ukryj podsumowanie po zakoñczeniu albo przerwaniu ³adowania. Komunikaty o rozpoczêciu i b³êdach pozostaj¹ widoczne.</text>
+	<string id="ui_mcm_mags_autoload_report_mode_desc">
+		<text>Wybierz, co Mags Autoload pokazuje na ekranie. Wy³¹czone: brak raportów na ekranie (domyœlnie). Tylko najwa¿niejsze: koñcowy stan amunicji po ³adowaniu, roz³adowaniu, wyrównaniu i do³adowaniu broni; szczegó³y techniczne i komunikaty o starcie s¹ ukryte. Pe³ne: wszystkie komunikaty jak dot¹d, bez komunikatu o starcie AML.</text>
+	</string>
+	<string id="ui_mcm_lst_report_off">
+		<text>Wy³¹czone</text>
+	</string>
+	<string id="ui_mcm_lst_report_important">
+		<text>Tylko najwa¿niejsze</text>
+	</string>
+	<string id="ui_mcm_lst_report_full">
+		<text>Pe³ne</text>
 	</string>
 	<string id="ui_mcm_mags_autoload_debug">
 		<text>Log debugowania</text>

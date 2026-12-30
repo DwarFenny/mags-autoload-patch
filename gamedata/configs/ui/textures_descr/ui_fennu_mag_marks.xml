@@ -1,0 +1,9 @@
+<w>
+	<file name = "ui\ui_fennu_mag_marks">
+		<texture id = "ui_fennu_mark_fmj"	x="0"	y="48"	width="30"	height="14"/>
+		<texture id = "ui_fennu_mark_ap"	x="32"	y="48"	width="30"	height="14"/>
+		<texture id = "ui_fennu_mark_hp"	x="64"	y="48"	width="30"	height="14"/>
+		<texture id = "ui_fennu_mark_buck"	x="96"	y="48"	width="30"	height="14"/>
+		<texture id = "ui_fennu_mark_slug"	x="128"	y="48"	width="30"	height="14"/>
+	</file>
+</w>
