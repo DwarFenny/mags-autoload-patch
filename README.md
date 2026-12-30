@@ -70,9 +70,13 @@ Mags Reloaded i, opcjonalnie, z Animated Magazine Loading (AML).
 1. Pobierz ZIP z zakładki [Releases](https://github.com/DwarFenny/mags-autoload-patch/releases).
 2. W MO2: **Install a mod from archive**, wskaż ZIP, włącz mod.
 
-**Wymaga** GAMMA Mags Reloaded 1.05. **Dla AML:** w MCM Mags Reloaded włącz
-**AML Compatibility** i ustaw **Load behavior** na **Individual**; w MO2 umieść
-**[Working for Animated Magazine Load]** poniżej **GAMMA.Mags.Reloaded-1.05**.
+**Wymaga** GAMMA Mags Reloaded od Priler.
+
+Linki:
+- https://github.com/Priler/GAMMA-Mags-Reloaded <- Bez tego mod nie zadziała!
+- https://github.com/Verdatim25/Dynamic-Reload-Speeds
+- https://www.moddb.com/addons/ammocheck-enhanced
+- https://www.moddb.com/mods/stalker-anomaly/addons/animated-magazine-loading-beta
 
 ### Ustawienia i rozwiązywanie problemów
 
